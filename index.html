@@ -255,6 +255,7 @@
   .re-ghost { height: 34px; line-height: 34px; font-size: 24px; color: var(--text3); }
   .re-val { height: 68px; line-height: 68px; font-size: 64px; color: var(--text); }
   .re-drum.dragging .re-val { color: var(--accent); }
+  .re-drum.mmss .re-val { font-size: 52px; } /* "25:00" at 64px overflows the drum on a 375px phone */
   .re-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
   .re-pad button {
     height: 52px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text);
@@ -311,6 +312,12 @@
   .xs-note::placeholder { color: var(--text3); }
   .xs-notebox .meta { font-size: 9.5px; color: var(--text3); min-height: 12px; }
 
+  /* ---- interval template setup screen: three stacked value/label pills ---- */
+  .it-pills { display: flex; gap: 10px; margin-top: 24px; }
+  .it-pill { flex: 1; width: auto; height: 64px; flex-direction: column; gap: 2px; }
+  .it-pill .v { font-size: 24px; }
+  .it-pill .unit { padding-top: 0; }
+
   /* superset advance: old screen slides out left, new one slides in from the right */
   .slide-ghost {
     position: fixed; inset: 0; z-index: 15; overflow: hidden; pointer-events: none;
@@ -343,6 +350,42 @@
   @keyframes flashbg { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
   #flash { position: fixed; inset: 0; background: var(--accent); z-index: 60; pointer-events: none; opacity: 0; display: none; }
   #flash.on { display: block; animation: flashbg .5s ease 3; }
+
+  /* ---- interval timer: running screen ---- */
+  .it-run { display: flex; flex-direction: column; align-items: stretch;
+    min-height: calc(100dvh - 20px - 96px - env(safe-area-inset-bottom)); }
+  .it-top { display: flex; align-items: center; justify-content: space-between; margin: -6px 0 4px; }
+  .it-spacer { width: 44px; flex-shrink: 0; }
+  .it-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding-bottom: 40px; }
+  .it-phase { color: var(--accent); font-weight: 600; }
+  .it-time { font-family: var(--font-display); font-weight: 700; font-size: min(112px, 30vw); line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .it-run.paused .it-time { opacity: .55; }
+  .it-segs { display: flex; gap: 6px; width: min(240px, 70%); height: 4px; }
+  .it-seg { flex: 1; background: var(--border2); border-radius: 2px; }
+  .it-seg.done { background: var(--ink); }
+  .it-seg.cur  { background: var(--accent); }
+  .it-next { color: var(--text3); }
+  .it-hint { font-family: var(--font-body); font-size: 13px; color: var(--text3); min-height: 18px; }
+  .it-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-width: 640px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
+  .it-bar .elapsed { flex: 1; font-size: 22px; }
+  .it-pause { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--ink); background: transparent;
+    color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; }
+  .it-pause svg { width: 20px; height: 20px; }
+  .it-done .btn.primary { margin-top: 24px; }
+  /* WORK phase: the whole screen inverts to ink. Light users get the dark palette, dark users the light one,
+     so bars, sheets and toasts all follow without per-class overrides. */
+  html[data-it-phase="work"] {
+    --bg: #121212; --surface: #1a1a19; --surface2: #242423; --text: #f2f2ef; --text2: #9a9a96; --text3: #6f6f6c;
+    --ink: #f2f2ef; --ink-text: #121212; --accent: #e2582f; --border: #2c2c2a; --border2: #3a3a37;
+  }
+  @media (prefers-color-scheme: dark) {
+    html[data-it-phase="work"]:not([data-theme="light"]) {
+      --bg: #f4f4f2; --surface: #ffffff; --surface2: #eeeeeb; --text: #121212; --text2: #6f6f6c; --text3: #9a9a96;
+      --ink: #121212; --ink-text: #ffffff; --accent: #c8431b; --border: #dcdcd8; --border2: #c9c9c4;
+    }
+  }
 
   /* ---- bottom sheet ---- */
   #sheetwrap { position: fixed; inset: 0; z-index: 50; display: none; }
@@ -493,7 +536,7 @@ function saveKey(key, val) {
 }
 
 const SCHEMA_VERSION = 2;
-const APP_VERSION = '5.2'; // bump on every deploy — shown in Settings so a stale phone cache is obvious
+const APP_VERSION = '5.3'; // bump on every deploy — shown in Settings so a stale phone cache is obvious
 
 /* ===================== 3. STATE + STORE ===================== */
 
@@ -516,15 +559,24 @@ function saveExercises() { saveKey('wt.exercises', DB.exercises); }
 function saveRoutines()  { saveKey('wt.routines', DB.routines); }
 function saveSessions()  { saveKey('wt.sessions', DB.sessions); }
 function saveActiveNow() { saveKey('wt.active', DB.active); }
+function saveIntervalNow() { saveKey('wt.interval', IT); } // live interval run (section 6b), like wt.active
 const saveActive = debounce(saveActiveNow, 200);
 
 // v1 routines had a flat `items` list; v2 nests them as templates (variations of one routine)
+// Also normalises every template (idempotent, so it runs on every load and import): interval templates
+// (kind 'interval', v5.3) get their defaults filled and never carry items; exercise templates always have items.
 function migrateRoutinesV2(routines) {
   (routines || []).forEach(r => {
     if (!r.templates) {
       r.templates = [{ id: uid(), name: 'Main', items: r.items || [] }];
       delete r.items;
     }
+    (r.templates || []).forEach(t => {
+      if (t.kind === 'interval') {
+        t.interval = Object.assign({ workSec: 60, restSec: 0, rounds: 1, note: '', noteAt: null, lastRunAt: null }, t.interval);
+        delete t.items;
+      } else if (!t.items) t.items = [];
+    });
   });
   return routines || [];
 }
@@ -584,16 +636,40 @@ function loadAll() {
     loadKey('wt.settings', {})
   );
   DB.exercises = loadKey('wt.exercises', []);
-  DB.routines = loadKey('wt.routines', []);
+  DB.routines = migrateRoutinesV2(loadKey('wt.routines', []));
   DB.sessions = loadKey('wt.sessions', []);
   DB.sessions.sort((a, b) => a.startedAt - b.startedAt);
   DB.active = loadKey('wt.active', null);
+  IT = loadKey('wt.interval', null);
+  if (IT && !Array.isArray(IT.phases)) IT = null;
 }
 
 function exerciseById(id) { return DB.exercises.find(e => e.id === id) || null; }
 function routineById(id)  { return DB.routines.find(r => r.id === id) || null; }
 function exerciseInHistory(exerciseId) {
   return DB.sessions.some(s => s.entries.some(en => en.exerciseId === exerciseId));
+}
+
+/* ---- template kinds ---- */
+// A routine's templates are exercise lists (items[]) or, since v5.3, interval timers:
+// { kind: 'interval', interval: { workSec, restSec, rounds, note, noteAt, lastRunAt } }.
+function isInterval(t) { return !!t && t.kind === 'interval'; }
+// rounds × work with rest BETWEEN rounds only (no trailing rest): 4×4:00 + 3×3:15 = 25:45
+function intervalTotalSec(iv) { return iv.rounds * iv.workSec + Math.max(0, iv.rounds - 1) * iv.restSec; }
+// One meta line for either kind — Home card, Library, routine editor rows, template picker.
+function tplMeta(t, withKind) {
+  if (isInterval(t)) {
+    const iv = t.interval;
+    return (withKind ? 'Interval · ' : '') + iv.rounds + ' × ' + fmtDur(iv.workSec) + (iv.restSec ? ' / ' + fmtDur(iv.restSec) : '');
+  }
+  const n = (t.items || []).length;
+  return n + ' exercise' + (n === 1 ? '' : 's');
+}
+// ms of the last run of a template: interval → lastRunAt; exercise → newest session with that templateId
+function tplLastMs(t) {
+  if (isInterval(t)) return t.interval.lastRunAt || 0;
+  const s = [...DB.sessions].reverse().find(x => x.templateId === t.id);
+  return s ? s.startedAt : 0;
 }
 
 /* ---- session lifecycle ---- */
@@ -722,7 +798,7 @@ function finishSession() {
   toast('Workout saved 💪');
   navigate('home');
 
-  if (tpl && itemsDiffer(tpl.items, proposed)) {
+  if (tpl && !isInterval(tpl) && itemsDiffer(tpl.items, proposed)) {
     pendingTplUpdate = { routineId: s.routineId, templateId: s.templateId, items: proposed };
     openSheet(
       '<h3>Update the template?</h3>' +
@@ -870,8 +946,15 @@ function exerciseSeries(exerciseId, gran, count) {
 let audioCtx = null;
 function ensureAudio() {
   try {
+    // Pin the audio session to 'ambient' so beeps MIX with the user's music. WebKit's 'playback'
+    // maps to AVAudioSessionCategoryPlayback without MixWithOthers (pauses Spotify) — never use it.
+    // Ambient audio follows the ringer switch; the interval screen says so.
+    if (navigator.audioSession && !ensureAudio.sessionSet) {
+      ensureAudio.sessionSet = true;
+      try { navigator.audioSession.type = 'ambient'; } catch (e) { /* ignore */ }
+    }
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {}); // also recovers 'interrupted' (calls, Siri)
   } catch (e) { /* no audio */ }
 }
 function beep() {
@@ -976,6 +1059,247 @@ setInterval(() => {
     if (eEl) eEl.textContent = fmtDur((Date.now() - DB.active.startedAt) / 1000);
   }
 }, 1000);
+
+/* ===================== 6b. INTERVAL TIMER ===================== */
+// Dropset-style work/rest timer run from an interval template (see isInterval). Foreground-only by
+// design: iOS gives a web page EITHER background audio OR audio that mixes with the user's music,
+// never both, and Justin chose music. The run is wall-clock based and persisted in wt.interval so
+// leaving the screen or reloading loses nothing; beeps are pre-scheduled ~1 s ahead on the
+// AudioContext clock so they land exactly when the display flips. Never render() per tick.
+
+let IT = null; // live run: { id, templateId, templateName, workSec, restSec, rounds, readySec, startedAt, pausedAt, pausedMs, finishedAt, phases[], totalMs }
+const itRt = { interval: null, cues: [], nextCue: 0, nodes: [], last: {}, lastKind: null, lastDraw: 0 }; // runtime only, never persisted
+const IT_LABEL = { ready: 'Get ready', work: 'Work', rest: 'Rest', done: 'Done' };
+
+// ready → (work → rest) × rounds, skipping the rest after the last round and zero-length rests
+function itBuildPhases(p) {
+  const ph = []; let t = 0;
+  const push = (kind, round, sec) => { ph.push({ kind, round, startMs: t, endMs: t + sec * 1000 }); t += sec * 1000; };
+  push('ready', 0, p.readySec);
+  for (let r = 0; r < p.rounds; r++) {
+    push('work', r, p.workSec);
+    if (r < p.rounds - 1 && p.restSec > 0) push('rest', r, p.restSec);
+  }
+  return { phases: ph, totalMs: t };
+}
+function itElapsedMs(run, nowMs) {
+  const ref = run.pausedAt != null ? run.pausedAt : nowMs; // frozen while paused
+  return Math.max(0, ref - run.startedAt - run.pausedMs);
+}
+function itPhaseAt(run, nowMs) {
+  const el = itElapsedMs(run, nowMs), ph = run.phases, paused = run.pausedAt != null;
+  const i = ph.findIndex(p => el < p.endMs);
+  if (i < 0) return { phaseIndex: ph.length - 1, kind: 'done', remainingMs: 0, roundIndex: run.rounds - 1, elapsedMs: run.totalMs, done: true, paused, next: null };
+  const p = ph[i];
+  return { phaseIndex: i, kind: p.kind, remainingMs: p.endMs - el, roundIndex: p.round, elapsedMs: el, done: false, paused, next: ph[i + 1] || null };
+}
+function itClock(ms) { return fmtDur(Math.ceil(ms / 1000)); } // reads 3 → 2 → 1 on the beeps, never 0 before the flip
+
+// Cues: short ticks at T−3/−2/−1 before every phase change, a distinct longer tone at T.
+function itBuildCues(run) {
+  const cues = [];
+  run.phases.forEach((p, i) => {
+    for (let k = 3; k >= 1; k--) {
+      const at = p.endMs - k * 1000;
+      if (at - p.startMs >= 500) cues.push({ at, kind: 'tick' }); // short phases: don't collide with the start tone
+    }
+    const next = run.phases[i + 1];
+    cues.push({ at: p.endMs, kind: !next ? 'finish' : next.kind === 'work' ? 'go' : 'rest' });
+  });
+  return cues;
+}
+// One sine note on the audio clock; returns the oscillator so a pause can stop it.
+function tone(freq, dur, when, gain) {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(gain || 0.4, when + 0.02);
+  g.gain.setValueAtTime(gain || 0.4, Math.max(when + 0.02, when + dur - 0.06));
+  g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(when); o.stop(when + dur + 0.05);
+  o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) { /* ignore */ } };
+  o.__end = when + dur + 0.05;
+  return o;
+}
+const IT_TONES = { // [freq, dur, offset, gain]
+  tick:   [[880, 0.10, 0, 0.35]],
+  go:     [[1318, 0.45, 0, 0.5]],
+  rest:   [[1046, 0.45, 0, 0.5]],
+  finish: [[1318, 0.15, 0, 0.5], [1318, 0.15, 0.2, 0.5], [1568, 0.6, 0.4, 0.5]]
+};
+// Schedule every cue due within the next second onto the audio clock. Stale cues (>250 ms late —
+// backgrounded tab, reload) are skipped rather than played late.
+function itScheduleCues(run, now) {
+  if (!audioCtx || audioCtx.state !== 'running' || !DB.settings.soundOn || run.pausedAt != null) return;
+  const el = now - run.startedAt - run.pausedMs, cues = itRt.cues;
+  while (itRt.nextCue < cues.length && cues[itRt.nextCue].at < el - 250) itRt.nextCue++;
+  const horizon = el + 1000;
+  while (itRt.nextCue < cues.length && cues[itRt.nextCue].at <= horizon) {
+    const c = cues[itRt.nextCue++];
+    const when = audioCtx.currentTime + Math.max(0, (c.at - el) / 1000);
+    try { IT_TONES[c.kind].forEach(([f, dur, dt, g]) => itRt.nodes.push(tone(f, dur, when + dt, g))); } catch (e) { /* ignore */ }
+  }
+  const t = audioCtx.currentTime; itRt.nodes = itRt.nodes.filter(o => o.__end > t);
+}
+function itCancelScheduled() { itRt.nodes.forEach(o => { try { o.stop(); } catch (e) { /* ignore */ } }); itRt.nodes = []; }
+function itRebaseCues(now) {
+  const el = itElapsedMs(IT, now);
+  const i = itRt.cues.findIndex(c => c.at >= el);
+  itRt.nextCue = i < 0 ? itRt.cues.length : i;
+}
+
+function itStartLoop() { if (itRt.interval) clearInterval(itRt.interval); itRt.interval = setInterval(itTick, 200); }
+function itStopLoop() { if (itRt.interval) { clearInterval(itRt.interval); itRt.interval = null; } }
+function itTick() {
+  const run = IT;
+  if (!run || run.finishedAt) { itStopLoop(); return; }
+  const now = Date.now();
+  const st = itPhaseAt(run, now);
+  if (st.done) { itFinish(run, now); return; }
+  itScheduleCues(run, now);
+  if (itRt.lastKind && itRt.lastKind !== st.kind) buzz();
+  itRt.lastKind = st.kind;
+  if (UI.view === 'intervalRun') itPatchRun(run, st);
+  else if (UI.view === 'home') { const b = document.getElementById('it-banner'); if (b) b.textContent = itBannerText(run, st); }
+  if (PIP.active && now - itRt.lastDraw >= 450) { itDrawPip(run, st); itRt.lastDraw = now; }
+}
+function itPatchRun(run, st) {
+  const L = itRt.last;
+  const set = (id, val) => { if (L[id] !== val) { L[id] = val; const el = document.getElementById(id); if (el) el.textContent = val; } };
+  set('it-phase', IT_LABEL[st.kind]); set('it-time', itClock(st.remainingMs)); set('it-round', itRoundText(run, st));
+  set('it-next', itNextText(run, st)); set('it-elapsed', fmtDur(st.elapsedMs / 1000)); set('it-hint', itHintText(st));
+  if (L.phaseIndex !== st.phaseIndex) {
+    L.phaseIndex = st.phaseIndex;
+    const segs = document.getElementById('it-segs'); if (segs) segs.innerHTML = itSegs(run, st);
+  }
+  if (document.documentElement.dataset.itPhase !== st.kind) document.documentElement.dataset.itPhase = st.kind;
+}
+
+/* ---- lifecycle ---- */
+// Called by the setup screen's Start: { templateId, templateName, workSec, restSec, rounds }
+function itStart(p) {
+  if (IT) itClear();
+  const cfg = Object.assign({ readySec: 10 }, p);
+  const { phases, totalMs } = itBuildPhases(cfg);
+  IT = Object.assign({ id: uid(), startedAt: Date.now(), pausedAt: null, pausedMs: 0, finishedAt: null, phases, totalMs }, cfg);
+  saveIntervalNow(); itBoot(); itOpenRun();
+}
+// (Re)attach the runtime to IT — on start and from init() after a reload.
+function itBoot() {
+  itRt.cues = itBuildCues(IT); itRt.nodes = []; itRt.last = {}; itRt.lastKind = null;
+  itRebaseCues(Date.now()); ensureAudio(); itStartLoop();
+  if (!IT.finishedAt) wakeAcquire();
+}
+// The run screen always sits directly above Home, so back / Stop / Done land there.
+function itOpenRun() {
+  UI.view = 'home'; UI.params = {}; UI.backStack = [];
+  navigate('intervalRun');
+}
+function itTogglePause() {
+  const run = IT; if (!run || run.finishedAt) return;
+  const now = Date.now();
+  if (run.pausedAt == null) { run.pausedAt = now; itCancelScheduled(); }
+  else { run.pausedMs += now - run.pausedAt; run.pausedAt = null; itRebaseCues(now); ensureAudio(); wakeAcquire(); }
+  saveIntervalNow(); render();
+}
+function itFinish(run, now) {
+  run.finishedAt = now; saveIntervalNow();
+  itStopLoop(); wakeRelease(); pipExit(); buzz(); // scheduled finish tones keep playing
+  if (UI.view === 'intervalRun' || UI.view === 'home') render();
+}
+function itClear() {
+  itStopLoop(); itCancelScheduled(); wakeRelease(); pipExit();
+  IT = null; saveIntervalNow();
+  delete document.documentElement.dataset.itPhase;
+}
+function itBannerText(run, st) {
+  if (run.finishedAt || st.done) return 'Done · ' + fmtDur(run.totalMs / 1000);
+  return (st.paused ? 'Paused · ' : '') + IT_LABEL[st.kind] + ' ' + itClock(st.remainingMs);
+}
+
+/* ---- screen wake lock (iOS 16.4+; the OS releases it on hide, so re-acquire on return) ---- */
+let wakeLock = null;
+async function wakeAcquire() {
+  if (!('wakeLock' in navigator)) {
+    if (!wakeAcquire.warned) { wakeAcquire.warned = true; toast('Screen may sleep — this browser has no wake lock'); }
+    return;
+  }
+  if (wakeLock && !wakeLock.released) return;
+  if (document.visibilityState !== 'visible') return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch (e) { /* low-power mode etc. — silent */ }
+}
+function wakeRelease() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (IT && !IT.finishedAt) wakeAcquire();
+  if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+});
+
+/* ---- PiP experiment (removable): countdown drawn to a canvas, streamed into a <video>, floated as
+   Picture-in-Picture so it shows over other apps. Unverified on iPhone — if the overlay is black,
+   delete this block plus the Float button / it-float action / PIP.active line in itTick. ---- */
+const PIP = { supported: null, canvas: null, ctx: null, video: null, active: false };
+function pipSupported() {
+  if (PIP.supported != null) return PIP.supported;
+  const canvasOk = !!(HTMLCanvasElement.prototype.captureStream || HTMLCanvasElement.prototype.webkitCaptureStream);
+  const webkit = 'webkitSupportsPresentationMode' in HTMLVideoElement.prototype;
+  const std = !!(document.pictureInPictureEnabled && HTMLVideoElement.prototype.requestPictureInPicture);
+  PIP.supported = canvasOk && (webkit || std);
+  if (!PIP.supported) console.info('[it] PiP unsupported', { canvasOk, webkit, std });
+  return PIP.supported;
+}
+function pipSync(on) {
+  PIP.active = on;
+  const b = document.getElementById('it-float');
+  if (b) { b.textContent = on ? 'Unfloat' : 'Float'; b.setAttribute('aria-pressed', on); }
+}
+function pipEnsure() {
+  if (PIP.video) return;
+  PIP.canvas = document.createElement('canvas'); PIP.canvas.width = 480; PIP.canvas.height = 270;
+  PIP.ctx = PIP.canvas.getContext('2d');
+  const v = PIP.video = document.createElement('video');
+  v.muted = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+  v.style.cssText = 'position:fixed;left:-20px;top:-20px;width:2px;height:2px;opacity:0;pointer-events:none'; // not display:none — WebKit refuses PiP for hidden video
+  document.body.appendChild(v);
+  const cap = PIP.canvas.captureStream || PIP.canvas.webkitCaptureStream;
+  v.srcObject = cap.call(PIP.canvas, 2);
+  v.addEventListener('webkitpresentationmodechanged', () => pipSync(v.webkitPresentationMode === 'picture-in-picture'));
+  v.addEventListener('enterpictureinpicture', () => pipSync(true));
+  v.addEventListener('leavepictureinpicture', () => pipSync(false));
+}
+function pipToggle() {
+  if (!pipSupported()) { toast('Floating window not supported on this device'); return; }
+  if (PIP.active) { pipExit(); return; }
+  if (!IT) return;
+  pipEnsure();
+  itDrawPip(IT, itPhaseAt(IT, Date.now())); // a frame must exist before the stream has metadata
+  PIP.video.play().catch(() => {});
+  const fail = e => { console.warn('[it] pip', e); toast('Could not open the floating window'); };
+  try {
+    if (PIP.video.webkitSetPresentationMode) PIP.video.webkitSetPresentationMode('picture-in-picture');
+    else PIP.video.requestPictureInPicture().catch(fail);
+  } catch (e) { fail(e); }
+}
+function pipExit() {
+  try {
+    if (PIP.video && PIP.video.webkitSetPresentationMode && PIP.video.webkitPresentationMode === 'picture-in-picture') PIP.video.webkitSetPresentationMode('inline');
+    else if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+  } catch (e) { /* ignore */ }
+  PIP.active = false;
+}
+function itDrawPip(run, st) {
+  if (!PIP.ctx) return;
+  const c = PIP.ctx, W = PIP.canvas.width, H = PIP.canvas.height, work = st.kind === 'work';
+  c.fillStyle = work ? '#121212' : '#f4f4f2'; c.fillRect(0, 0, W, H);
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = work ? '#e2582f' : '#c8431b'; c.font = '600 22px "Chakra Petch", sans-serif'; c.fillText(IT_LABEL[st.kind].toUpperCase(), W / 2, 44);
+  c.fillStyle = work ? '#f2f2ef' : '#121212'; c.font = '700 132px "Chakra Petch", sans-serif'; c.fillText(itClock(st.remainingMs), W / 2, H / 2 + 6);
+  c.fillStyle = work ? '#9a9a96' : '#6f6f6c'; c.font = '500 20px "Chakra Petch", sans-serif'; c.fillText(itRoundText(run, st).toUpperCase(), W / 2, H - 36);
+}
 
 /* ===================== 7. CHARTS (inline SVG) ===================== */
 
@@ -1100,6 +1424,7 @@ const TABS = [
 
 function renderTabBar() {
   const rootTab = ['home', 'history', 'library', 'settings'].includes(UI.view) ? UI.view : null;
+  document.getElementById('tabbar').style.display = UI.view === 'intervalRun' ? 'none' : ''; // run screen has its own bottom bar
   document.getElementById('tabbar').innerHTML = TABS.map(t =>
     '<button data-action="nav-tab" data-id="' + t.id + '" class="' + (rootTab === t.id ? 'active' : '') + '">' +
     t.ico + t.label + '</button>'
@@ -1134,6 +1459,13 @@ function viewHome() {
       '<span class="h2t">' + esc(sessionTitle(DB.active)) + '</span></div>' +
       '<span class="lbl ink">Resume</span>' + CHEV_ICON + '</div>';
   }
+  if (IT) {
+    const st = itPhaseAt(IT, Date.now());
+    h += '<div class="inprog" data-action="resume-interval">' +
+      '<div class="stack" style="gap:6px"><span class="lbl">Interval · <span id="it-banner">' + itBannerText(IT, st) + '</span></span>' +
+      '<span class="h2t">' + esc(IT.templateName || 'Interval') + '</span></div>' +
+      '<span class="lbl ink">' + (IT.finishedAt || st.done ? 'Done' : 'Resume') + '</span>' + CHEV_ICON + '</div>';
+  }
   if (needsBackupNudge()) {
     h += '<div class="banner">It\'s been a while — <b>back up your data</b> in Settings so a cleared browser can\'t erase your history.</div>';
   }
@@ -1144,9 +1476,9 @@ function viewHome() {
   for (const r of DB.routines) {
     const lastDone = [...DB.sessions].reverse().find(s => s.routineId === r.id);
     const nT = (r.templates || []).length;
-    const nEx = r.templates[0] ? r.templates[0].items.length : 0;
-    const meta = (lastDone ? fmtDateKey(lastDone.dateKey) : 'Not done yet') + ' · ' +
-      (nT > 1 ? nT + ' templates' : nEx + ' exercise' + (nEx === 1 ? '' : 's'));
+    const lastMs = Math.max(lastDone ? lastDone.startedAt : 0, ...(r.templates || []).map(tplLastMs));
+    const meta = (lastMs ? fmtDateKey(dateKeyOf(lastMs)) : 'Not done yet') + ' · ' +
+      (nT > 1 ? nT + ' templates' : r.templates[0] ? tplMeta(r.templates[0]) : '0 exercises');
     h += '<div class="card tappable row" style="padding:18px 16px" data-action="start-routine" data-id="' + r.id + '">' +
       '<div class="stack" style="gap:10px"><span class="chip lg">' + esc(r.name || '(unnamed)') + '</span>' +
       '<span class="lbl">' + esc(meta) + '</span></div>' +
@@ -1412,7 +1744,7 @@ function libRoutines() {
     const tNames = (r.templates || []).map(t => esc(t.name || '(unnamed)')).join(' · ');
     h += '<div class="list-item" data-action="edit-routine" data-id="' + r.id + '">' +
       '<div class="grow"><b>' + esc(r.name || '(unnamed)') + '</b><div class="lbl" style="margin-top:5px">' +
-      (r.templates.length > 1 ? tNames : (r.templates[0] ? r.templates[0].items.length + ' exercises' : '')) +
+      (r.templates.length > 1 ? tNames : (r.templates[0] ? tplMeta(r.templates[0]) : '')) +
       '</div></div><span class="chev">' + CHEV_ICON + '</span></div>';
   }
   return h;
@@ -1456,7 +1788,7 @@ function viewRoutineEdit() {
   (r.templates || []).forEach(t => {
     h += '<div class="list-item" data-action="edit-template" data-rid="' + r.id + '" data-tid="' + t.id + '">' +
       '<div class="grow"><b>' + esc(t.name || '(unnamed)') + '</b>' +
-      '<div class="lbl" style="margin-top:5px">' + t.items.length + ' exercise' + (t.items.length === 1 ? '' : 's') + '</div></div>' +
+      '<div class="lbl" style="margin-top:5px">' + esc(tplMeta(t, true)) + '</div></div>' +
       '<span class="chev">' + CHEV_ICON + '</span></div>';
   });
   h += '<button class="btn full" data-action="add-template" data-rid="' + r.id + '" style="margin-top:8px">' + PLUS_ICON + 'Add template</button>' +
@@ -1510,7 +1842,7 @@ function viewTemplateExercise() {
 
 function viewTemplateEdit() {
   const { r, t } = templateById(UI.params.routineId, UI.params.templateId);
-  if (!r || !t) return '<div class="empty-state">Template not found.</div>';
+  if (!r || !t || isInterval(t)) return '<div class="empty-state">Template not found.</div>';
   let h = '<div class="row" style="margin-bottom:12px">' + backBtn() +
     '<h1 style="margin:0" class="grow">' + esc(r.name || 'Routine') + '</h1></div>' +
     '<label class="field">Template name<input type="text" value="' + esc(t.name) + '" data-input="template-name" placeholder="e.g. Machines, Free weights…"></label>' +
@@ -1539,6 +1871,98 @@ function viewTemplateEdit() {
       ? '<button class="btn danger full" data-action="delete-template" style="margin-top:8px">Delete template</button>'
       : '');
   return h;
+}
+
+/* ---- INTERVAL TEMPLATE: setup screen (Dropset-style) + running screen ---- */
+
+function itSubtitle(iv) { return iv.rounds + ' round' + (iv.rounds === 1 ? '' : 's') + ' · ' + fmtDur(intervalTotalSec(iv)) + ' total'; }
+function itPill(field, label, text) {
+  return '<button class="xs-pill it-pill" data-action="it-edit" data-field="' + field + '">' +
+    '<span class="v">' + text + '</span><span class="unit">' + label + '</span></button>';
+}
+// Opened from Home → Start (pure setup: values + note + Start) and from the routine editor with
+// params.edit (adds name field, Duplicate, Delete). Values save to the template immediately.
+function viewInterval() {
+  const { r, t } = templateById(UI.params.routineId, UI.params.templateId);
+  if (!r || !t || !isInterval(t)) return '<div class="empty-state">Template not found.</div>';
+  const iv = t.interval, edit = !!UI.params.edit;
+  const running = IT && !IT.finishedAt;
+  let h = '<div class="xs-top">' + backBtn() + '<div class="right">' +
+    (running && IT.templateId === t.id
+      ? '<button class="btn sm" data-action="resume-interval">Resume</button>'
+      : '<button class="btn primary sm" data-action="it-start">Start</button>') + '</div></div>';
+  h += '<span class="lbl" style="display:block;margin-top:14px">' + esc(r.name || 'Routine') + '</span>';
+  h += '<h1 class="xs-title" id="it-title">' + esc(t.name || 'Interval') + '</h1>';
+  h += '<div class="lbl" id="it-sub" style="margin-top:8px">' + itSubtitle(iv) + '</div>';
+  h += '<div class="it-pills">' + itPill('work', 'Work', fmtDur(iv.workSec)) + itPill('rest', 'Rest', fmtDur(iv.restSec)) + itPill('rounds', 'Rounds', iv.rounds) + '</div>';
+  if (iv.lastRunAt) h += '<div class="lbl" style="margin-top:16px">Last ' + fmtDateKey(dateKeyOf(iv.lastRunAt)) + '</div>';
+  h += '<p class="muted small" style="margin-top:14px">10 s get-ready, then beeps at 3-2-1 and on every change. Keep the screen open — ' +
+    'beeps mix with your music but follow the ringer switch.</p>';
+  h += '<div class="xs-divider"></div>';
+  if (edit) h += '<label class="field">Template name<input type="text" value="' + esc(t.name) + '" data-input="template-name" placeholder="e.g. Incline treadmill, Bike 30/30"></label>';
+  h += '<div class="xs-notebox"><textarea class="xs-note" data-input="it-note" data-autosize rows="1" ' +
+    'placeholder="Add a note — pace, incline, what this block is for">' + esc(iv.note || '') + '</textarea>' +
+    '<div class="lbl meta" id="note-meta">' + noteMeta(iv) + '</div></div>';
+  if (edit) {
+    h += '<button class="btn secondary full" style="margin-top:20px" data-action="dup-template">Duplicate template</button>' +
+      ((r.templates || []).length > 1
+        ? '<button class="btn danger full" style="margin-top:8px" data-action="delete-template">Delete template</button>'
+        : '');
+  }
+  return h;
+}
+
+const PAUSE_ICON = icon('<path d="M9 5v14M15 5v14"/>', 2.4);
+const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+function itRoundText(run, st) { return 'Round ' + (st.kind === 'ready' ? 1 : st.roundIndex + 1) + ' of ' + run.rounds; }
+function itNextText(run, st) {
+  const n = st.next; if (!n) return 'Last round';
+  return 'Next · ' + IT_LABEL[n.kind] + ' ' + fmtDur((n.endMs - n.startMs) / 1000);
+}
+function itSegs(run, st) {
+  let h = '';
+  const cur = st.kind === 'ready' ? 0 : st.roundIndex;
+  for (let r = 0; r < run.rounds; r++) h += '<span class="it-seg' + (r < cur ? ' done' : r === cur ? ' cur' : '') + '"></span>';
+  return h;
+}
+function itHintText(st) {
+  if (!DB.settings.soundOn) return 'Sound is off in Settings';
+  if (!audioCtx || audioCtx.state !== 'running') return 'Tap anywhere to enable sound';
+  if (st.paused) return 'Paused';
+  if (st.kind === 'ready') return 'Beeps mix with your music and follow the ringer switch';
+  return '';
+}
+function viewIntervalRun() {
+  const run = IT;
+  if (!run) return '<div class="empty-state">No interval running.</div>';
+  const st = itPhaseAt(run, Date.now());
+  itRt.last = {};
+  if (run.finishedAt || st.done) {
+    delete document.documentElement.dataset.itPhase;
+    return '<div class="it-run it-done">' +
+      '<div class="it-top">' + backBtn() + '<span class="lbl">' + esc(run.templateName || 'Interval') + '</span><span class="it-spacer"></span></div>' +
+      '<div class="it-mid"><div class="lbl it-phase">Done</div>' +
+      '<div class="it-time">' + fmtDur(run.totalMs / 1000) + '</div>' +
+      '<div class="lbl ink">' + run.rounds + ' round' + (run.rounds === 1 ? '' : 's') + ' complete</div></div>' +
+      '<button class="btn primary full" data-action="it-done">Done</button></div>';
+  }
+  document.documentElement.dataset.itPhase = st.kind; // first paint is already inverted during WORK
+  return '<div class="it-run' + (st.paused ? ' paused' : '') + '" id="it-run">' +
+    '<div class="it-top">' + backBtn() + '<span class="lbl">' + esc(run.templateName || 'Interval') + '</span>' +
+      (pipSupported() ? '<button class="btn ghost sm" data-action="it-float" id="it-float" aria-pressed="' + PIP.active + '">' + (PIP.active ? 'Unfloat' : 'Float') + '</button>' : '<span class="it-spacer"></span>') + '</div>' +
+    '<div class="it-mid">' +
+      '<div class="lbl it-phase" id="it-phase">' + IT_LABEL[st.kind] + '</div>' +
+      '<div class="it-time" id="it-time">' + itClock(st.remainingMs) + '</div>' +
+      '<div class="lbl ink" id="it-round">' + itRoundText(run, st) + '</div>' +
+      '<div class="it-segs" id="it-segs">' + itSegs(run, st) + '</div>' +
+      '<div class="lbl it-next" id="it-next">' + itNextText(run, st) + '</div>' +
+      '<div class="it-hint" id="it-hint">' + itHintText(st) + '</div>' +
+    '</div>' +
+    '<div class="it-bar">' +
+      '<button class="it-pause" data-action="it-pause" aria-label="' + (st.paused ? 'Resume' : 'Pause') + '">' + (st.paused ? PLAY_ICON : PAUSE_ICON) + '</button>' +
+      '<span class="elapsed" id="it-elapsed">' + fmtDur(st.elapsedMs / 1000) + '</span>' +
+      '<button class="btn danger sm" data-action="it-stop">Stop</button>' +
+    '</div></div>';
 }
 
 /* ---- EXERCISE EDITOR ---- */
@@ -1646,6 +2070,7 @@ const VIEWS = {
   history: viewHistory, session: viewSession,
   library: viewLibrary, routineEdit: viewRoutineEdit, templateEdit: viewTemplateEdit,
   templateExercise: viewTemplateExercise,
+  interval: viewInterval, intervalRun: viewIntervalRun,
   exerciseEdit: viewExerciseEdit, settings: viewSettings
 };
 
@@ -1673,6 +2098,7 @@ function back() {
 function autosize(ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
 function render() {
   const fn = VIEWS[UI.view] || viewHome;
+  if (UI.view !== 'intervalRun') delete document.documentElement.dataset.itPhase; // WORK inversion lives on the run screen only
   document.getElementById('main').innerHTML = fn();
   document.querySelectorAll('textarea[data-autosize]').forEach(autosize);
   renderTabBar();
@@ -1694,6 +2120,9 @@ function slideTransition(renderFn, dir) {
   snap.removeAttribute('id');
   snap.style.cssText = 'padding:16px;max-width:640px;margin:0 auto;transform:translateY(-' + window.scrollY + 'px)';
   ghost.appendChild(snap);
+  // keep the outgoing screen's colours (a swipe-back from an inverted WORK screen would otherwise flash chalk)
+  ghost.style.background = getComputedStyle(document.body).backgroundColor;
+  ghost.style.color = getComputedStyle(document.body).color;
   document.body.appendChild(ghost);
   renderFn();
   if (dir !== 'back') window.scrollTo(0, 0); // back() restores its own saved scroll position
@@ -1746,15 +2175,20 @@ document.addEventListener('touchcancel', () => { swipeStart = null; }, { passive
 // replaces the current value; ⌫ and the steppers edit it in place. onChange(v|null) writes state
 // (set-reps / plan-reps), and the row re-renders when the sheet closes.
 const RE_STEP = 96; // px of drag per rep — 28 and 48 both felt too quick to Justin
-let re = null; // { val, fresh, onChange, btn }
-function repEditorHTML(meta) {
+// opts (v5.3, for the interval setup screen): min/max clamp, step per drum notch, mode 'mmss' formats the
+// value as m:ss and types keypad digits right-aligned as mmss ("400" → 4:00), nullZero:false keeps 0 as 0,
+// fmt renders the drum text, mirror(btn, val) updates the row behind the sheet. Defaults = rep behaviour.
+const RE_DEFAULTS = { min: 0, max: 999, step: 1, mode: 'int', nullZero: true, fmt: String, mirror: null };
+let re = null; // { val, fresh, onChange, btn, opts, buf }
+function repEditorHTML(meta, opts) {
+  const unit = meta.unit || 'reps';
   return '<div class="re-head"><span class="lbl ink">' + esc(meta.title) + '</span><span class="lbl">' + esc(meta.sub) + '</span></div>' +
     '<div class="re-top">' +
-    '<button class="re-step" data-action="re-dec" aria-label="Fewer reps">−</button>' +
-    '<div class="re-drum" id="re-drum"><div class="re-col" id="re-col">' +
+    '<button class="re-step" data-action="re-dec" aria-label="Fewer ' + esc(unit) + '">−</button>' +
+    '<div class="re-drum' + (opts.mode === 'mmss' ? ' mmss' : '') + '" id="re-drum"><div class="re-col" id="re-col">' +
     '<div class="re-ghost" id="re-prev"></div><div class="re-val" id="re-val"></div><div class="re-ghost" id="re-next"></div>' +
     '</div></div>' +
-    '<button class="re-step" data-action="re-inc" aria-label="More reps">+</button></div>' +
+    '<button class="re-step" data-action="re-inc" aria-label="More ' + esc(unit) + '">+</button></div>' +
     '<div class="re-pad">' +
     [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => '<button data-action="re-key" data-key="' + d + '">' + d + '</button>').join('') +
     '<button class="blank" tabindex="-1"></button>' +
@@ -1762,27 +2196,32 @@ function repEditorHTML(meta) {
     '<button data-action="re-key" data-key="del" aria-label="Delete">⌫</button></div>' +
     '<button class="btn primary full" style="height:50px" data-action="sheet-close">Done</button>';
 }
-function openRepEditor(initial, onChange, btn, meta) {
-  re = { val: initial == null ? 0 : Math.max(0, Math.round(initial)), fresh: true, onChange, btn };
-  openSheet(repEditorHTML(meta || { title: 'Reps', sub: '' }), () => { re = null; render(); });
+function openRepEditor(initial, onChange, btn, meta, opts) {
+  const o = Object.assign({}, RE_DEFAULTS, opts || {});
+  const v0 = initial == null ? 0 : Math.round(initial);
+  re = { val: Math.min(o.max, Math.max(o.min, v0)), fresh: true, onChange, btn, opts: o, buf: null };
+  openSheet(repEditorHTML(meta || { title: 'Reps', sub: '' }, o), () => { re = null; render(); });
   reDraw();
 }
 function reDraw() {
   if (!re) return;
-  const v = re.val;
-  document.getElementById('re-prev').textContent = v > 0 ? v - 1 : '';
-  document.getElementById('re-val').textContent = v;
-  document.getElementById('re-next').textContent = v + 1;
+  const v = re.val, { min, max, step, fmt } = re.opts;
+  document.getElementById('re-prev').textContent = v - step >= min ? fmt(v - step) : '';
+  document.getElementById('re-val').textContent = fmt(v);
+  document.getElementById('re-next').textContent = v + step <= max ? fmt(v + step) : '';
 }
 function reSet(v, fromKeypad) {
   if (!re) return;
-  re.val = Math.min(999, Math.max(0, v));
-  if (!fromKeypad) re.fresh = false;
+  re.val = Math.min(re.opts.max, Math.max(re.opts.min, v));
+  if (!fromKeypad) { re.fresh = false; re.buf = null; }
   reDraw();
-  re.onChange(re.val === 0 ? null : re.val);
+  re.onChange(re.val === 0 && re.opts.nullZero ? null : re.val);
   if (re.btn) { // keep the row behind the sheet in sync
-    re.btn.innerHTML = repInner(re.val);
-    re.btn.classList.toggle('empty', re.val === 0);
+    if (re.opts.mirror) re.opts.mirror(re.btn, re.val);
+    else {
+      re.btn.innerHTML = repInner(re.val);
+      re.btn.classList.toggle('empty', re.val === 0);
+    }
   }
 }
 let reDrag = null;
@@ -1815,7 +2254,7 @@ document.addEventListener('pointermove', e => {
     col.classList.remove('snap');
     col.style.transform = 'translateY(' + (-frac * reDrag.pitch).toFixed(1) + 'px)';
   }
-  const v = Math.max(0, reDrag.start + steps);
+  const v = reDrag.start + steps * re.opts.step; // reSet clamps
   if (re && v !== re.val) reSet(v, false);
 });
 function reDragEnd(e) {
@@ -1936,6 +2375,11 @@ function confirmStart(r, t) {
       () => startSession(r, t), 'Discard & start');
   } else startSession(r, t);
 }
+// Interval templates open their setup screen and never touch DB.active (an interval can run alongside a workout).
+function startTemplate(r, t) {
+  if (isInterval(t)) { navigate('interval', { routineId: r.id, templateId: t.id }); return; }
+  confirmStart(r, t);
+}
 
 function findSet(entryId, setId) {
   if (!DB.active) return {};
@@ -1977,20 +2421,20 @@ const actions = {
     const r = routineById(el.dataset.id);
     if (!r) return;
     const templates = r.templates || [];
-    if (!templates.length || templates.every(t => !t.items.length)) {
+    if (!templates.length || templates.every(t => !isInterval(t) && !(t.items || []).length)) {
       navigate('routineEdit', { id: r.id });
       toast('Add exercises to this routine first.');
       return;
     }
-    if (templates.length === 1) { confirmStart(r, templates[0]); return; }
+    if (templates.length === 1) { startTemplate(r, templates[0]); return; }
     // multiple templates: pick which variation to run
     let sh = '<h3>' + esc(r.name || 'Routine') + '</h3>';
     for (const t of templates) {
-      const last = [...DB.sessions].reverse().find(s => s.templateId === t.id);
+      const lastMs = tplLastMs(t);
       sh += '<div class="list-item" data-action="start-template" data-rid="' + r.id + '" data-tid="' + t.id + '">' +
         '<div class="grow"><b>' + esc(t.name || '(unnamed)') + '</b>' +
-        '<div class="muted small">' + t.items.length + ' exercises' +
-        (last ? ' · last: ' + fmtDateKey(last.dateKey) : '') + '</div></div>' +
+        '<div class="muted small">' + esc(tplMeta(t, true)) +
+        (lastMs ? ' · last: ' + fmtDateKey(dateKeyOf(lastMs)) : '') + '</div></div>' +
         '<span class="btn sm">Start</span></div>';
     }
     openSheet(sh);
@@ -1998,9 +2442,42 @@ const actions = {
   'start-template': el => {
     closeSheet();
     const { r, t } = templateById(el.dataset.rid, el.dataset.tid);
-    if (r && t) confirmStart(r, t);
+    if (r && t) startTemplate(r, t);
   },
   'resume-active': () => { navigate('workout'); if (timerRunning()) runTimerLoop(); },
+
+  /* interval timer (section 6b) */
+  'resume-interval': () => { if (IT) itOpenRun(); },
+  'it-pause': () => itTogglePause(),
+  'it-stop': () => uiConfirm('Stop this interval?', () => { itClear(); back(); }, 'Stop'),
+  'it-done': () => { itClear(); navigate('home'); },
+  'it-float': () => pipToggle(),
+  'it-start': () => {
+    const { r, t } = templateById(UI.params.routineId, UI.params.templateId);
+    if (!r || !t || !isInterval(t)) return;
+    const go = () => {
+      const iv = t.interval;
+      iv.lastRunAt = Date.now(); r.updatedAt = Date.now(); saveRoutines();
+      itStart({ templateId: t.id, templateName: t.name || r.name || 'Interval', workSec: iv.workSec, restSec: iv.restSec, rounds: iv.rounds });
+    };
+    if (IT && !IT.finishedAt) uiConfirm('An interval is already running. Stop it and start this one?', go, 'Stop & start');
+    else go();
+  },
+  'it-edit': el => {
+    const { r, t } = templateById(UI.params.routineId, UI.params.templateId);
+    if (!r || !t || !isInterval(t)) return;
+    const iv = t.interval, f = el.dataset.field, isTime = f !== 'rounds';
+    const key = f === 'work' ? 'workSec' : f === 'rest' ? 'restSec' : 'rounds';
+    const fmt = isTime ? fmtDur : String;
+    const mirror = (btn, v) => { const s = btn && btn.querySelector('.v'); if (s) s.textContent = fmt(v); };
+    const opts = isTime
+      ? { min: f === 'work' ? 15 : 0, max: 3599, step: 15, mode: 'mmss', nullZero: false, fmt, mirror }
+      : { min: 1, max: 99, nullZero: false, mirror };
+    openRepEditor(iv[key], v => {
+      iv[key] = v; r.updatedAt = Date.now(); saveRoutines();
+      const sub = document.getElementById('it-sub'); if (sub) sub.textContent = itSubtitle(iv);
+    }, el, { title: f === 'work' ? 'Work' : f === 'rest' ? 'Rest' : 'Rounds', sub: t.name || r.name || '', unit: isTime ? 'seconds' : 'rounds' }, opts);
+  },
 
   /* workout */
   'finish-workout': () => finishSession(),
@@ -2093,11 +2570,18 @@ const actions = {
     if (entry && set) { entry.sets.splice(entry.sets.indexOf(set), 1); saveActive(); }
     closeSheet(); render();
   },
-  're-inc': () => reSet((re ? re.val : 0) + 1, false),
-  're-dec': () => reSet((re ? re.val : 0) - 1, false),
+  're-inc': () => { if (re) reSet(re.val + re.opts.step, false); },
+  're-dec': () => { if (re) reSet(re.val - re.opts.step, false); },
   're-key': el => {
     if (!re) return;
     const k = el.dataset.key;
+    if (re.opts.mode === 'mmss') { // digits fill in from the right as m m s s: "400" → 4:00, "3015" → 30:15
+      let buf = re.fresh ? '' : (re.buf != null ? re.buf : String(Math.floor(re.val / 60)) + pad2(re.val % 60));
+      buf = k === 'del' ? buf.slice(0, -1) : (buf + k).slice(-4);
+      re.fresh = false; re.buf = buf;
+      reSet(Number(buf.slice(0, -2) || 0) * 60 + Number(buf.slice(-2) || 0), true);
+      return;
+    }
     if (k === 'del') { reSet(Math.floor(re.val / 10), true); re.fresh = false; return; }
     const base = re.fresh ? 0 : re.val;
     re.fresh = false;
@@ -2158,26 +2642,42 @@ const actions = {
       saveRoutines(); back();
     }, 'Delete');
   },
-  'edit-template': el => navigate('templateEdit', { routineId: el.dataset.rid, templateId: el.dataset.tid }),
-  'add-template': el => {
+  'edit-template': el => {
+    const { t } = templateById(el.dataset.rid, el.dataset.tid);
+    if (isInterval(t)) navigate('interval', { routineId: el.dataset.rid, templateId: el.dataset.tid, edit: true });
+    else navigate('templateEdit', { routineId: el.dataset.rid, templateId: el.dataset.tid });
+  },
+  'add-template': el => openSheet('<h3>Add template</h3>' +
+    '<button class="btn full" data-action="add-template-kind" data-kind="exercise" data-rid="' + el.dataset.rid + '">Exercises</button>' +
+    '<button class="btn full" style="margin-top:8px" data-action="add-template-kind" data-kind="interval" data-rid="' + el.dataset.rid + '">Interval timer</button>' +
+    '<button class="btn ghost quiet full" style="margin-top:8px" data-action="sheet-close">Cancel</button>'),
+  'add-template-kind': el => {
+    closeSheet();
     const r = routineById(el.dataset.rid);
     if (!r) return;
-    const t = { id: uid(), name: '', items: [] };
+    const interval = el.dataset.kind === 'interval';
+    const t = interval
+      ? { id: uid(), name: '', kind: 'interval', interval: { workSec: 240, restSec: 180, rounds: 4, note: '', noteAt: null, lastRunAt: null } }
+      : { id: uid(), name: '', items: [] };
     r.templates.push(t); r.updatedAt = Date.now(); saveRoutines();
-    navigate('templateEdit', { routineId: r.id, templateId: t.id });
+    if (interval) navigate('interval', { routineId: r.id, templateId: t.id, edit: true });
+    else navigate('templateEdit', { routineId: r.id, templateId: t.id });
   },
   'dup-template': () => {
     const { r, t } = templateById(UI.params.routineId, UI.params.templateId);
     if (!r || !t) return;
-    const copy = {
-      id: uid(), name: (t.name || 'Template') + ' copy',
-      items: t.items.map(it => ({
-        exerciseId: it.exerciseId, targetSets: it.targetSets, ss: !!it.ss,
-        plan: it.plan ? it.plan.map(p => Object.assign({}, p)) : undefined
-      }))
-    };
+    const copy = isInterval(t)
+      ? { id: uid(), name: (t.name || 'Interval') + ' copy', kind: 'interval', interval: Object.assign({}, t.interval, { lastRunAt: null }) }
+      : {
+        id: uid(), name: (t.name || 'Template') + ' copy',
+        items: t.items.map(it => ({
+          exerciseId: it.exerciseId, targetSets: it.targetSets, ss: !!it.ss,
+          plan: it.plan ? it.plan.map(p => Object.assign({}, p)) : undefined
+        }))
+      };
     r.templates.push(copy); r.updatedAt = Date.now(); saveRoutines();
-    navigate('templateEdit', { routineId: r.id, templateId: copy.id });
+    if (isInterval(t)) navigate('interval', { routineId: r.id, templateId: copy.id, edit: true });
+    else navigate('templateEdit', { routineId: r.id, templateId: copy.id });
     toast('Template duplicated — rename and tweak it');
   },
   'delete-template': () => {
@@ -2238,7 +2738,7 @@ const actions = {
     uiConfirm('Delete this exercise?', () => {
       DB.exercises = DB.exercises.filter(x => x.id !== el.dataset.id);
       DB.routines.forEach(r => (r.templates || []).forEach(t => {
-        t.items = t.items.filter(it => it.exerciseId !== el.dataset.id);
+        if (t.items) t.items = t.items.filter(it => it.exerciseId !== el.dataset.id);
       }));
       saveExercises(); saveRoutines(); back();
     }, 'Delete');
@@ -2371,6 +2871,17 @@ const inputs = {
   'template-name': (el) => {
     const { r, t } = templateById(UI.params.routineId, UI.params.templateId);
     if (t) { t.name = el.value; r.updatedAt = Date.now(); saveRoutines(); }
+    const title = document.getElementById('it-title'); // interval setup screen shows the name as its h1
+    if (title) title.textContent = el.value || 'Interval';
+  },
+  'it-note': (el) => {
+    const { r, t } = templateById(UI.params.routineId, UI.params.templateId);
+    if (!t || !isInterval(t)) return;
+    const iv = t.interval;
+    iv.note = el.value; iv.noteAt = el.value ? Date.now() : null; r.updatedAt = Date.now(); saveRoutines();
+    if (el.dataset.autosize != null) autosize(el);
+    const meta = document.getElementById('note-meta');
+    if (meta) meta.textContent = noteMeta(iv);
   },
   'ex-name': (el) => { const x = exerciseById(el.dataset.id); if (x) { x.name = el.value; saveExercises(); } },
   'ex-rest': (el) => {
@@ -2515,6 +3026,7 @@ const CAP = { downloads: null };
     }).catch(() => {});
   }
   render();
+  if (IT) itBoot(); // a live (or finished-but-not-dismissed) interval run survives reload
   const t = DB.active && DB.active.timer;
   if (t && ((t.endsAt && t.endsAt > Date.now()) || t.startedAt)) {
     if (t.endsAt) UI.timerTotal = Math.round((t.endsAt - Date.now()) / 1000);
