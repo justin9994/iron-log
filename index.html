@@ -2,336 +2,356 @@
 <title>Iron Log</title>
 <meta name="claude:search" content="A personal strength-training log for the phone. Pick a routine, log weight and reps for each set with an in-app keypad, run a rest or interval timer, and look back at history and progress charts. A free workout tracker in the style of Strong, Hevy or Dropset.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Titillium+Web:wght@400;600&display=swap">
 <style>
-  /* Light-first, ASRV-direction system (v5.0): ink on chalk, hairlines, squared corners.
-     Chakra Petch (caps) carries titles, labels, chips, buttons and numerals; Titillium Web carries
-     lowercase running text (notes, explanations, inputs). Hierarchy comes from size and weight. */
+  /* v6.0 design: "D · Combined" (2026-12-19). iOS-native colours and system type (chalk grey ground, white
+     rounded cards, plate-orange tint) with Material-style roomy cards. Progress circles fill in tint;
+     each exercise is a plain set table; one keypad sheet switches weight/reps. No external fonts. */
   :root {
-    --bg: #f4f4f2;
+    --bg: #f2f2f7;
     --surface: #ffffff;
-    --surface2: #eeeeeb;
-    --text: #121212;
-    --text2: #6f6f6c;
-    --text3: #9a9a96;
-    --ink: #121212;          /* filled checks, chips, active segments */
+    --surface2: #e9e9ee;      /* chips, keypad tray, pressed */
+    --text: #000000;
+    --text2: #6c6c70;         /* secondary labels (4.9:1 on white) */
+    --text3: #aeaeb2;         /* placeholders, chevrons, empty rings */
+    --ink: #000000;           /* strongest neutral (drag outline, WORK inversion) */
     --ink-text: #ffffff;
-    --accent: #c8431b;       /* exactly one primary action per screen */
+    --accent: #c8431b;        /* tint: filled checks/rings, links, the primary action */
     --accent-text: #ffffff;
-    --red: #b3352b;
+    --accent-soft: #fbeee9;   /* row being edited, superset outline */
+    --accent-line: #f0c4b4;
+    --float: #1c1c1e;         /* floating rest-timer pill, toast */
+    --float-text: #ffffff;
+    --key: #ffffff;           /* keypad keys on the grey tray */
+    --tray: #d1d3d9;
+    --red: #d1342b;
     --amber: #a8730a;
     --green: #25835a;
-    --border: #dcdcd8;       /* hairlines, card edges */
-    --border2: #c9c9c4;      /* controls */
-    --radius: 6px;
-    --font-display: 'Chakra Petch', 'Segoe UI', Arial, sans-serif;
-    --font-body: 'Titillium Web', 'Segoe UI', Arial, sans-serif;
+    --border: #e5e5ea;        /* separators inside cards */
+    --border2: #d1d1d6;       /* outlines on controls */
+    --radius: 12px;           /* controls */
+    --radius-lg: 22px;        /* cards */
+    --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --font-body: var(--font-display);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #121212; --surface: #1a1a19; --surface2: #242423;
-      --text: #f2f2ef; --text2: #9a9a96; --text3: #6f6f6c;
-      --ink: #f2f2ef; --ink-text: #121212;
-      --accent: #e2582f; --accent-text: #ffffff;
-      --red: #e06c6c; --amber: #d9a03c; --green: #3ec07f;
-      --border: #2c2c2a; --border2: #3a3a37;
+      --bg: #000000; --surface: #1c1c1e; --surface2: #2c2c2e;
+      --text: #ffffff; --text2: #98989f; --text3: #5a5a5f;
+      --ink: #ffffff; --ink-text: #000000;
+      --accent: #ec6a3f; --accent-text: #ffffff; --accent-soft: #3a2119; --accent-line: #6b3322;
+      --float: #3a3a3c; --float-text: #ffffff; --key: #5a5a5e; --tray: #2c2c2e;
+      --red: #ff6961; --amber: #d9a03c; --green: #3ec07f;
+      --border: #38383a; --border2: #48484a;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #121212; --surface: #1a1a19; --surface2: #242423;
-    --text: #f2f2ef; --text2: #9a9a96; --text3: #6f6f6c;
-    --ink: #f2f2ef; --ink-text: #121212;
-    --accent: #e2582f; --accent-text: #ffffff;
-    --red: #e06c6c; --amber: #d9a03c; --green: #3ec07f;
-    --border: #2c2c2a; --border2: #3a3a37;
+    --bg: #000000; --surface: #1c1c1e; --surface2: #2c2c2e;
+    --text: #ffffff; --text2: #98989f; --text3: #5a5a5f;
+    --ink: #ffffff; --ink-text: #000000;
+    --accent: #ec6a3f; --accent-text: #ffffff; --accent-soft: #3a2119; --accent-line: #6b3322;
+    --float: #3a3a3c; --float-text: #ffffff; --key: #5a5a5e; --tray: #2c2c2e;
+    --red: #ff6961; --amber: #d9a03c; --green: #3ec07f;
+    --border: #38383a; --border2: #48484a;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; touch-action: manipulation; } /* no double-tap zoom; pinch is blocked in JS (iOS ignores the viewport meta) */
   body {
     overflow-x: hidden; background: var(--bg); color: var(--text);
-    font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+    font-family: var(--font-body); font-size: 16px; line-height: 1.4;
     overscroll-behavior-y: none; -webkit-font-smoothing: antialiased;
   }
   #app { display: flex; flex-direction: column; min-height: 100dvh; }
-  #main { flex: 1; padding: 20px 20px calc(96px + env(safe-area-inset-bottom)); max-width: 640px; width: 100%; margin: 0 auto; }
-  h1 {
-    font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1.1;
-    text-transform: uppercase; letter-spacing: .03em; margin-bottom: 14px; text-wrap: balance;
-  }
-  h2 {
-    font-family: var(--font-display); font-size: 11px; font-weight: 500;
-    text-transform: uppercase; letter-spacing: .14em; color: var(--text2); margin: 24px 0 10px;
-  }
-  h3 { font-family: var(--font-display); font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
-  .num { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .lbl {
-    font-family: var(--font-display); font-size: 11px; font-weight: 500; letter-spacing: .14em;
-    text-transform: uppercase; color: var(--text2); line-height: 1.2;
-  }
+  #main { flex: 1; padding: 20px 16px calc(140px + env(safe-area-inset-bottom)); max-width: 640px; width: 100%; margin: 0 auto; }
+  h1 { font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; margin-bottom: 14px; text-wrap: balance; }
+  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--text2); margin: 24px 6px 8px; }
+  h3 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .num { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lbl { font-size: 14px; color: var(--text2); line-height: 1.3; }
   .lbl.ink { color: var(--text); font-weight: 600; }
+  .lbl.cap { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
   .chip {
-    display: inline-flex; align-items: center; align-self: flex-start; height: 20px; padding: 0 8px; border-radius: 2px;
-    background: var(--ink); color: var(--ink-text); font-family: var(--font-display); font-size: 10px;
-    font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1; white-space: nowrap;
+    display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 10px;
+    background: var(--surface2); color: var(--text); font-size: 13px; font-weight: 500; white-space: nowrap;
   }
-  .chip.lg { height: 28px; padding: 0 12px; font-size: 13px; letter-spacing: .14em; }
-  .muted { color: var(--text2); font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .muted { color: var(--text2); font-size: 15px; }
   .small { font-size: 13px; }
   .stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; flex: 1; min-width: 0; }
   .chev { color: var(--text3); flex-shrink: 0; display: flex; }
   .chev svg { width: 16px; height: 16px; display: block; }
-  /* names in cards and list rows are caps titles */
-  .card b, .list-item b {
-    font-family: var(--font-display); font-size: 15px; font-weight: 600; line-height: 1.25;
-    text-transform: uppercase; letter-spacing: .06em; display: block;
-  }
+  .card b, .list-item b { font-size: 17px; font-weight: 600; line-height: 1.25; display: block; }
 
   /* ---- tab bar ---- */
   #tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
     display: flex; justify-content: space-around;
-    background: var(--surface); border-top: 1px solid var(--border);
-    padding: 0 6px env(safe-area-inset-bottom);
+    background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border); padding: 0 6px env(safe-area-inset-bottom);
   }
   #tabbar button {
-    flex: 1; height: 64px; background: none; border: none; color: var(--text3);
-    font-family: var(--font-display); font-size: 9.5px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: .14em; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    flex: 1; height: 56px; background: none; border: none; color: var(--text3);
+    font-family: inherit; font-size: 10px; font-weight: 500; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   }
-  #tabbar button svg { width: 22px; height: 22px; }
-  #tabbar button.active { color: var(--text); }
+  #tabbar button svg { width: 24px; height: 24px; }
+  #tabbar button.active { color: var(--accent); }
 
   /* ---- cards / lists ---- */
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 10px; }
-  .card.tappable { cursor: pointer; }
+  .card { background: var(--surface); border-radius: var(--radius-lg); padding: 16px 18px; margin-bottom: 10px; }
+  .card.tappable, .list-item { cursor: pointer; }
+  .card.tappable:active, .list-item:active { background: var(--surface2); }
   .row { display: flex; align-items: center; gap: 12px; }
   .row .grow, .list-item .grow { flex: 1; min-width: 0; }
   .list-item {
-    display: flex; align-items: center; gap: 12px;
-    background: var(--surface); border: 1px solid var(--border); padding: 14px 16px; margin-bottom: 8px;
-    border-radius: var(--radius); cursor: pointer;
+    display: flex; align-items: center; gap: 12px; min-height: 56px;
+    background: var(--surface); padding: 12px 18px; margin-bottom: 8px; border-radius: 16px;
   }
   .empty-state { text-align: center; padding: 40px 20px; color: var(--text2); }
 
-  /* ---- buttons: outlined ink by default; .primary is the one accent action on a screen ---- */
+  /* ---- buttons: pills. .btn = white pill with tint text; .primary = tint fill (one per screen) ---- */
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    height: 44px; padding: 0 16px; background: transparent; color: var(--text);
-    border: 1px solid var(--ink); border-radius: 4px;
-    font-family: var(--font-display); font-size: 11px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: .14em; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 50px; padding: 0 20px; background: var(--surface); color: var(--accent);
+    border: none; border-radius: 999px; font-family: inherit; font-size: 16px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
   }
-  .btn svg { width: 14px; height: 14px; }
+  .btn svg { width: 18px; height: 18px; }
+  .btn:active { background: var(--surface2); }
   .btn.full { width: 100%; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-  .btn.secondary { border-color: var(--border2); }
-  .btn.danger { border-color: var(--border2); color: var(--red); }
-  .btn.ghost { border-color: transparent; padding: 0 8px; }
+  .btn.primary { background: var(--accent); color: var(--accent-text); }
+  .btn.primary:active { filter: brightness(.92); }
+  .btn.secondary { background: var(--surface2); color: var(--text); }
+  .btn.danger { color: var(--red); }
+  .btn.ghost { background: transparent; padding: 0 10px; }
   .btn.ghost.quiet { color: var(--text2); font-weight: 500; }
-  .btn.sm { height: 34px; padding: 0 14px; }
+  .btn.sm { height: 36px; padding: 0 16px; font-size: 15px; }
   .btn:disabled { opacity: .4; cursor: default; }
   .iconbtn {
     width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
-    background: none; border: none; color: var(--text); cursor: pointer; font-family: inherit; font-size: 16px; flex-shrink: 0;
+    background: none; border: none; color: var(--accent); cursor: pointer; font-family: inherit; font-size: 17px; flex-shrink: 0;
   }
-  .iconbtn svg { width: 22px; height: 22px; }
-  .seg { display: flex; border: 1px solid var(--border2); border-radius: 4px; padding: 3px; background: var(--surface); }
+  .iconbtn svg { width: 24px; height: 24px; }
+  .seg { display: flex; background: var(--surface2); border-radius: 10px; padding: 2px; }
   .seg button {
-    flex: 1; border: none; background: none; height: 34px; border-radius: 3px;
-    font-family: var(--font-display); font-size: 11px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: .12em; color: var(--text2); cursor: pointer;
+    flex: 1; border: none; background: none; height: 32px; border-radius: 8px;
+    font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer;
   }
-  .seg button.active { background: var(--ink); color: var(--ink-text); }
+  .seg button.active { background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.14); }
+  :root[data-theme="dark"] .seg button.active { background: #636366; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg button.active { background: #636366; } }
 
   /* ---- forms ---- */
   input[type=text], textarea, select {
     width: 100%; background: var(--surface); color: var(--text);
-    border: 1px solid var(--border2); border-radius: var(--radius);
-    padding: 11px 14px; font-size: 16px; font-family: var(--font-body);
+    border: 1px solid transparent; border-radius: var(--radius);
+    padding: 13px 14px; font-size: 16px; font-family: var(--font-body);
   }
-  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--ink); }
-  label.field {
-    display: block; margin-bottom: 14px; font-family: var(--font-display); font-size: 11px; font-weight: 500;
-    letter-spacing: .14em; text-transform: uppercase; color: var(--text2);
-  }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+  input::placeholder, textarea::placeholder { color: var(--text3); }
+  label.field { display: block; margin-bottom: 16px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--text2); }
   label.field > input, label.field > textarea, label.field > select {
     display: block; margin-top: 8px; font-family: var(--font-body); letter-spacing: 0; text-transform: none; font-weight: 400;
   }
-  .checkline { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: 15px; color: var(--text); cursor: pointer; }
-  .checkline input { width: 20px; height: 20px; accent-color: var(--ink); }
+  .checkline { display: flex; align-items: center; gap: 12px; padding: 10px 2px; font-size: 16px; color: var(--text); cursor: pointer; }
+  .checkline input { width: 22px; height: 22px; accent-color: var(--accent); }
+
+  /* ---- large-title screen headers ---- */
+  .nav { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -8px 0 6px; }
+  .nav .back { margin-left: -12px; }
+  .nav .mid { flex: 1; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .nav .right { display: flex; align-items: center; gap: 4px; justify-content: flex-end; min-width: 44px; }
+  .nav.sticky { position: sticky; top: 0; z-index: 10; background: var(--bg); padding-top: 8px; margin-top: -16px; }
+  .xs-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: -8px 0 6px; }
+  .xs-top .right { display: flex; align-items: center; gap: 12px; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .02em; margin: 6px 6px 0; }
+  .ltitle { font-size: 32px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin: 0 6px 16px; text-wrap: balance; }
 
   /* ---- home ---- */
-  .home-top { display: flex; align-items: center; justify-content: space-between; height: 24px; margin-bottom: 20px; }
-  .brand { font-size: 13px; font-weight: 700; letter-spacing: .22em; }
+  .home-top { display: flex; flex-direction: column; gap: 2px; margin: 4px 6px 16px; }
+  .home-top .date { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .02em; }
+  .home-top .brand { font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
   .inprog {
-    display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 6px;
-    border-radius: var(--radius); background: var(--accent); color: var(--accent-text); cursor: pointer;
+    display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; margin-bottom: 10px;
+    border-radius: var(--radius-lg); background: var(--accent); color: var(--accent-text); cursor: pointer;
   }
-  .inprog .lbl { color: var(--accent-text); opacity: .85; }
-  .inprog .lbl.ink { opacity: 1; }
-  .inprog .h2t { font-family: var(--font-display); font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-  .inprog svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .inprog .top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .inprog .top .opac { opacity: .9; }
+  .inprog .time { font-weight: 600; font-variant-numeric: tabular-nums; background: rgba(255,255,255,.2); padding: 4px 10px; border-radius: 99px; }
+  .inprog .h2t { font-size: 22px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  .inprog .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; }
+  .inprog .bar i { display: block; height: 100%; border-radius: 3px; background: #fff; }
+  .inprog .go { background: #fff; color: #c8431b; font-size: 15px; font-weight: 600; padding: 9px 18px; border-radius: 99px; }
+  .rcard { display: flex; flex-direction: column; gap: 12px; }
+  .rcard .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .rcard .name { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
 
   /* ---- workout list ---- */
-  .wk-header {
-    position: sticky; top: 0; z-index: 10; background: var(--bg);
-    padding: 8px 0 12px; margin: -8px 0 10px; display: flex; align-items: center; gap: 6px;
-  }
+  .wk-header { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: 8px 0 4px; margin: -16px 0 0; display: flex; align-items: center; gap: 8px; }
+  .wk-header .mid { flex: 1; text-align: center; }
   .wk-header .right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-  .elapsed { font-family: var(--font-display); font-weight: 700; font-size: 16px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
-  .checkdot {
-    width: 44px; height: 44px; border-radius: var(--radius); flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--surface); color: transparent; border: 1px solid var(--border2);
+  .elapsed { font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
+  /* progress ring: --p is 0..100; fills clockwise in tint; complete = solid with a white check */
+  .ring {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    border: 2px solid var(--text3); background: conic-gradient(var(--accent) calc(var(--p, 0) * 1%), transparent 0);
   }
-  .checkdot svg { width: 20px; height: 20px; }
-  .checkdot.complete { background: var(--ink); border-color: var(--ink); color: var(--ink-text); }
+  .ring.part { border-color: var(--accent); }
+  .ring.complete { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+  .ring svg { width: 16px; height: 16px; }
 
   /* exercise lists (live workout + template editor): hold-to-drag reorder, chain toggle between rows */
-  .ex-list { margin-bottom: 4px; }
+  .ex-list { margin-bottom: 8px; }
   .ex-item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .ex-item .card { margin-bottom: 0; }
   .ex-list.reordering .ex-item:not(.drag) { transition: transform .15s ease; }
   .ex-item.drag { position: relative; z-index: 5; }
-  .ex-item.drag .card { box-shadow: 0 10px 28px rgba(0,0,0,.22); border-color: var(--ink); }
-  .ss-slot { height: 40px; display: flex; align-items: center; padding-left: 16px; }
-  .ex-list.tpl .ss-slot { padding-left: 2px; }
+  .ex-item.drag .card { box-shadow: 0 10px 28px rgba(0,0,0,.22); }
+  .ex-item.chain .card { box-shadow: inset 0 0 0 2px var(--accent-line); }
+  .ss-tag { display: block; font-size: 12px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .ss-slot { height: 34px; display: flex; align-items: center; padding-left: 18px; }
+  .ex-list.tpl .ss-slot { padding-left: 6px; }
   .ss-toggle {
-    width: 44px; height: 40px; display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 34px; display: flex; align-items: center; justify-content: center;
     background: none; border: none; padding: 0; color: var(--text3); cursor: pointer;
   }
-  .ss-toggle svg { width: 22px; height: 22px; }
-  .ss-toggle.active { color: var(--text); }
-  .ex-list.tpl .card b { font-size: 13px; letter-spacing: .05em; }
-  .ex-list.tpl .card { padding: 14px 10px 14px 14px; gap: 8px; }
-  .ex-list.tpl .stepper button { width: 28px; height: 28px; font-size: 16px; }
-  .ex-list.tpl .iconbtn { width: 34px; }
-  .grip { color: var(--text2); opacity: .55; cursor: grab; flex-shrink: 0; touch-action: none; padding: 6px 2px; }
+  .ss-toggle svg { width: 20px; height: 20px; }
+  .ss-toggle.active { color: var(--accent); }
+  .ex-list.tpl .card { padding: 12px 10px 12px 14px; gap: 8px; }
+  .ex-list.tpl .card b { font-size: 16px; }
+  .ex-list.tpl .stepper button { width: 30px; height: 30px; font-size: 17px; }
+  .ex-list.tpl .iconbtn { width: 34px; color: var(--text3); }
+  .grip { color: var(--text3); cursor: grab; flex-shrink: 0; touch-action: none; padding: 6px 2px; }
   .grip svg { width: 12px; height: 18px; display: block; }
 
   /* ---- template plan editor rows ---- */
-  .set-grid { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .set-grid { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
   .set-row { display: flex; align-items: center; gap: 10px; }
   .set-row .num {
-    width: 100%; height: 44px; text-align: center; padding: 0 8px;
-    font-family: var(--font-display); font-size: 20px; font-weight: 700;
-    background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text);
+    width: 100%; height: 46px; text-align: center; padding: 0 8px; font-family: inherit; font-size: 20px; font-weight: 600;
+    background: var(--bg); border: none; border-radius: var(--radius); color: var(--text);
   }
   .set-row .wcell, .set-row .rcell { flex: 1; }
-  .set-row input.num::placeholder {
-    font-family: var(--font-display); font-size: 9px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--text2);
-  }
-  .set-row .x { color: var(--text3); font-size: 14px; }
+  .set-row .x { color: var(--text3); font-size: 15px; }
   .set-num {
-    width: 32px; height: 32px; border-radius: 4px; border: 1px solid var(--border2); flex-shrink: 0;
-    background: var(--surface); color: var(--text2); font-family: var(--font-display); font-weight: 700; font-size: 11px;
-    letter-spacing: .06em; cursor: pointer;
+    width: 32px; height: 32px; border-radius: 50%; border: none; flex-shrink: 0;
+    background: var(--bg); color: var(--text2); font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
   }
-  .set-num.warmup { border-color: var(--ink); color: var(--text); }
-  .set-row button.num { cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
-  .repbtn .v { font-family: var(--font-display); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .repbtn .unit, .xs-pill .unit {
-    font-family: var(--font-display); font-size: 9px; font-weight: 500; letter-spacing: .14em;
-    text-transform: uppercase; color: var(--text2); padding-top: 3px;
-  }
-  .repbtn.empty .unit, .xs-pill.empty .unit { padding-top: 0; }
+  .set-num.warmup { background: var(--accent-soft); color: var(--accent); }
+  .set-row button.num { cursor: pointer; display: flex; align-items: baseline; justify-content: center; gap: 4px; }
+  .repbtn .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .repbtn .unit { font-size: 13px; font-weight: 500; color: var(--text2); }
+  .repbtn.empty .unit { color: var(--text3); }
 
-  /* ---- rep editor sheet: drum + stepper + in-app keypad ---- */
-  .re-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  /* ---- rep editor sheet (interval setup only): drum + stepper + keypad ---- */
+  .re-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
   .re-head .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .re-top { display: flex; align-items: center; gap: 8px; margin: 6px 0 14px; }
   .re-step {
-    width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--ink); flex-shrink: 0;
-    background: transparent; color: var(--text); font-size: 28px; font-weight: 400; line-height: 1;
-    cursor: pointer; font-family: var(--font-display);
+    width: 52px; height: 52px; border-radius: 50%; border: none; flex-shrink: 0;
+    background: var(--surface2); color: var(--text); font-size: 26px; font-weight: 400; line-height: 1; cursor: pointer; font-family: inherit;
   }
-  .re-drum {
-    flex: 1; height: 136px; overflow: hidden; position: relative; touch-action: none;
-    user-select: none; -webkit-user-select: none; cursor: ns-resize;
-  }
+  .re-drum { flex: 1; height: 136px; overflow: hidden; position: relative; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
   .re-col { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; }
   .re-col.snap { transition: transform .15s ease; }
-  .re-ghost, .re-val { text-align: center; font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .re-ghost, .re-val { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
   .re-ghost { height: 34px; line-height: 34px; font-size: 24px; color: var(--text3); }
-  .re-val { height: 68px; line-height: 68px; font-size: 64px; color: var(--text); }
+  .re-val { height: 68px; line-height: 68px; font-size: 60px; color: var(--text); }
   .re-drum.dragging .re-val { color: var(--accent); }
-  .re-drum.mmss .re-val { font-size: 52px; } /* "25:00" at 64px overflows the drum on a 375px phone */
-  .re-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
+  .re-drum.mmss .re-val { font-size: 52px; }
+  .re-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; padding: 8px; margin: 0 -16px 14px; background: var(--tray); }
   .re-pad button {
-    height: 52px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text);
-    font-family: var(--font-display); font-size: 24px; font-weight: 600; cursor: pointer;
+    height: 52px; border: none; border-radius: 12px; background: var(--key); color: var(--text);
+    font-family: inherit; font-size: 25px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 0 rgba(0,0,0,.25);
+    display: flex; align-items: center; justify-content: center;
   }
-  .re-pad button:active { background: var(--surface2); }
-  .re-pad button.blank { background: none; border-color: transparent; pointer-events: none; }
-  .re-pad button:disabled { color: var(--text3); background: none; border-color: transparent; }
-  /* set editor sheet (v5.4): weight | reps boxes sharing one keypad */
-  .se-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 10px; }
-  .se-box {
-    height: 88px; border: 1px solid var(--border2); border-radius: var(--radius); background: var(--surface);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; color: var(--text);
-  }
-  .se-box .se-v { font-family: var(--font-display); font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-  .se-box.empty .se-v { color: var(--text3); }
-  .se-box .unit { font-family: var(--font-display); font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--text2); }
-  .se-box.active { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-  .se-steps { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  .se-steps .re-step { width: 48px; height: 48px; font-size: 24px; }
-  .xs-pill.editing, .set-row .num.editing { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .re-pad button:active { filter: brightness(.88); }
+  .re-pad button.blank { background: none; box-shadow: none; pointer-events: none; }
+  .re-pad button svg { width: 24px; height: 24px; }
 
-  /* ---- exercise screen ---- */
-  .xs-top { display: flex; align-items: center; justify-content: space-between; margin: -6px 0 4px; }
-  .xs-top .right { display: flex; align-items: center; gap: 12px; }
-  .xs-ss { display: flex; align-items: center; gap: 6px; margin-top: 14px; color: var(--text); }
+  /* ---- set editor sheet (v5.4, restyled v6.0): weight|reps segment over a native-style keypad ---- */
+  .se-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -2px 0 12px; }
+  .se-head .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .se-head .btn { height: 36px; padding: 0 4px; background: none; font-size: 17px; }
+  .se-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--surface2); border-radius: 12px; padding: 3px; margin-bottom: 14px; }
+  .se-box {
+    height: 68px; border: none; border-radius: 10px; background: none; color: var(--text2); font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; cursor: pointer;
+  }
+  .se-box .se-v { font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--text); }
+  .se-box.empty .se-v { color: var(--text3); }
+  .se-box .unit { font-size: 13px; font-weight: 600; color: var(--text2); }
+  .se-box.active { background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.14); }
+  .se-box.active .se-v { color: var(--accent); font-weight: 700; }
+  .se-pad { display: grid; gap: 7px; padding: 8px; margin: 0 -16px calc(-22px - env(safe-area-inset-bottom)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: var(--tray); }
+  .se-pad.w { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .se-pad.r { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .se-pad button {
+    height: 52px; border: none; border-radius: 12px; background: var(--key); color: var(--text); cursor: pointer;
+    font-family: inherit; font-size: 25px; font-weight: 500; box-shadow: 0 1px 0 rgba(0,0,0,.25);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .se-pad button:active { filter: brightness(.88); }
+  .se-pad button.fn { background: var(--surface2); font-size: 18px; font-weight: 600; color: var(--text); }
+  .se-pad button.go { background: var(--accent); color: var(--accent-text); font-size: 16px; font-weight: 600; box-shadow: none; }
+  .se-pad button.go.span2 { grid-column: span 2; }
+  .se-pad button svg { width: 24px; height: 24px; }
+  :root[data-theme="dark"] .se-pad button.fn { background: #3a3a3c; }
+  :root[data-theme="dark"] .se-box.active { background: #636366; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .se-pad button.fn { background: #3a3a3c; }
+    :root:not([data-theme="light"]) .se-box.active { background: #636366; }
+  }
+
+  /* ---- exercise screen: one set table card ---- */
+  .xs-ss { display: flex; align-items: center; gap: 6px; margin: 6px 6px 0; color: var(--accent); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
   .xs-ss svg { width: 16px; height: 16px; }
-  .xs-title { margin: 8px 0 0; }
-  .xs-sets { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
-  .xs-row { display: flex; align-items: center; gap: 10px; }
+  .xs-title { margin: 6px 6px 16px; font-size: 30px; }
+  .xs-table { background: var(--surface); border-radius: var(--radius-lg); overflow: hidden; }
+  .xs-tr { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 48px; align-items: center; min-height: 54px; padding: 0 10px 0 12px; border-top: 1px solid var(--border); }
+  .xs-tr.hd { min-height: 36px; border-top: none; font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .02em; }
+  .xs-tr.hd span:nth-child(2), .xs-tr.hd span:nth-child(3) { padding-left: 10px; }
+  .xs-tr.editing { background: var(--accent-soft); }
+  .xs-setno {
+    width: 32px; height: 32px; border-radius: 50%; border: none; background: none; padding: 0; cursor: pointer;
+    font-family: inherit; font-size: 15px; font-weight: 500; color: var(--text2); display: flex; align-items: center; justify-content: center;
+  }
+  .xs-setno svg { width: 20px; height: 20px; }
+  .xs-tr.warmup .xs-setno { color: var(--accent); }
+  .xs-cell {
+    height: 44px; border: none; background: none; text-align: left; padding: 0 10px; border-radius: 10px; cursor: pointer;
+    font-family: inherit; color: var(--text); display: flex; align-items: baseline; gap: 4px; min-width: 0;
+  }
+  .xs-cell .v { font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .xs-cell .unit { font-size: 13px; color: var(--text3); }
+  .xs-cell.empty .unit { font-size: 21px; }
+  .xs-cell.editing .v { color: var(--accent); font-weight: 700; }
+  .xs-tr.done .xs-cell .v { color: var(--text2); }
   .xs-check {
-    width: 44px; height: 44px; border-radius: var(--radius); border: 1px solid var(--border2); flex-shrink: 0; padding: 0;
-    background: var(--surface); color: var(--text3); display: flex; align-items: center; justify-content: center; cursor: pointer;
+    width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; justify-self: end;
+    display: flex; align-items: center; justify-content: center;
   }
-  .xs-check svg { width: 22px; height: 22px; }
-  .xs-row.done .xs-check { background: var(--ink); border-color: var(--ink); color: var(--ink-text); }
-  .xs-pill {
-    width: 96px; height: 44px; border: 1px solid var(--border2); background: var(--surface); border-radius: var(--radius);
-    display: flex; align-items: center; justify-content: center; gap: 5px; flex-shrink: 0; padding: 0;
-    font-family: var(--font-display); color: var(--text);
-  }
-  button.xs-pill { cursor: pointer; }
-  .xs-pill .v, .xs-w input {
-    font-family: var(--font-display); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text);
-  }
-  .xs-w input { width: 2ch; min-width: 1ch; max-width: 64px; height: 100%; background: none; border: none; padding: 0; text-align: center; border-radius: 0; }
-  .xs-w input:focus { outline: none; }
-  .xs-w:focus-within { border-color: var(--ink); }
-  .xs-row.done .xs-pill { opacity: .5; }
-  .xs-more {
-    width: 44px; height: 44px; margin-left: auto; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-    background: none; border: none; color: var(--text2); cursor: pointer;
-  }
-  .xs-more svg { width: 22px; height: 22px; }
+  .xs-check .ring { width: 30px; height: 30px; }
   .xs-addrow { display: flex; align-items: center; margin-top: 6px; }
-  .xs-last { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px; padding: 0 16px; margin: 8px 0 0; }
-  .xs-divider { border-top: 1px solid var(--border); margin: 22px -20px 18px; }
-  .xs-notebox {
-    background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius);
-    padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 10px;
-  }
-  .xs-notebox:focus-within { border-color: var(--ink); }
+  .xs-last { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 14px; color: var(--text2); margin: 6px 6px 0; }
+  .xs-last b { font-weight: 600; color: var(--text); }
+  .xs-divider { height: 18px; }
+  .xs-notebox { background: var(--surface); border-radius: var(--radius-lg); padding: 14px 18px 12px; display: flex; flex-direction: column; gap: 8px; border: 1px solid transparent; }
+  .xs-notebox:focus-within { border-color: var(--accent); }
   .xs-note {
     display: block; width: 100%; background: none; border: none; padding: 0; border-radius: 0;
-    font-size: 15px; line-height: 1.55; resize: none; min-height: 54px; overflow: hidden;
+    font-size: 16px; line-height: 1.5; resize: none; min-height: 48px; overflow: hidden;
   }
   .xs-note:focus { outline: none; border: none; }
-  .xs-note::placeholder { color: var(--text3); }
-  .xs-notebox .meta { font-size: 9.5px; color: var(--text3); min-height: 12px; }
+  .xs-notebox .meta { font-size: 12px; color: var(--text2); min-height: 14px; }
 
-  /* ---- interval template setup screen: three stacked value/label pills ---- */
-  .it-pills { display: flex; gap: 10px; margin-top: 24px; }
-  .it-pill { flex: 1; width: auto; height: 64px; flex-direction: column; gap: 2px; }
-  .it-pill .v { font-size: 24px; }
-  .it-pill .unit { padding-top: 0; }
+  /* ---- interval template setup screen: three value pills ---- */
+  .it-pills { display: flex; gap: 10px; margin-top: 20px; }
+  .it-pill {
+    flex: 1; height: 76px; border: none; border-radius: var(--radius-lg); background: var(--surface); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: inherit; color: var(--text);
+  }
+  .it-pill .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .it-pill .unit { font-size: 13px; color: var(--text2); }
 
   /* superset advance: old screen slides out left, new one slides in from the right */
   .slide-ghost {
@@ -350,17 +370,17 @@
     .slide-ghost, #main.slide-in, #main.slide-in-back { animation: none; }
   }
 
-  /* ---- rest timer bar + flash ---- */
+  /* ---- rest timer: floating pill above the tab bar + flash ---- */
   #timerbar {
-    position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 19;
-    background: var(--ink); color: var(--ink-text);
-    display: flex; align-items: center; gap: 12px; padding: 10px 20px;
-    font-family: var(--font-display); font-weight: 700; font-size: 18px;
-    text-transform: uppercase; letter-spacing: .06em; font-variant-numeric: tabular-nums;
+    position: fixed; left: 12px; right: 12px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 19;
+    max-width: 616px; margin: 0 auto; border-radius: 999px; height: 54px;
+    background: var(--float); color: var(--float-text); box-shadow: 0 6px 20px rgba(0,0,0,.18);
+    display: flex; align-items: center; gap: 6px; padding: 0 8px 0 22px;
+    font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums;
   }
   #timerbar button {
-    background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 4px; height: 32px; padding: 0 12px;
-    font-family: var(--font-display); font-size: 11px; font-weight: 600; letter-spacing: .14em; cursor: pointer;
+    background: rgba(255,255,255,.14); color: inherit; border: none; border-radius: 99px; height: 38px; padding: 0 14px;
+    font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
   }
   @keyframes flashbg { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
   #flash { position: fixed; inset: 0; background: var(--accent); z-index: 60; pointer-events: none; opacity: 0; display: none; }
@@ -372,87 +392,82 @@
   .it-top { display: flex; align-items: center; justify-content: space-between; margin: -6px 0 4px; }
   .it-spacer { width: 44px; flex-shrink: 0; }
   .it-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding-bottom: 40px; }
-  .it-phase { color: var(--accent); font-weight: 600; }
-  .it-time { font-family: var(--font-display); font-weight: 700; font-size: min(112px, 30vw); line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .it-phase { color: var(--accent); font-weight: 700; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; }
+  .it-time { font-weight: 700; font-size: min(112px, 30vw); line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
   .it-run.paused .it-time { opacity: .55; }
-  .it-segs { display: flex; gap: 6px; width: min(240px, 70%); height: 4px; }
-  .it-seg { flex: 1; background: var(--border2); border-radius: 2px; }
+  .it-segs { display: flex; gap: 6px; width: min(240px, 70%); height: 6px; }
+  .it-seg { flex: 1; background: var(--border2); border-radius: 3px; }
   .it-seg.done { background: var(--ink); }
   .it-seg.cur  { background: var(--accent); }
-  .it-next { color: var(--text3); }
-  .it-hint { font-family: var(--font-body); font-size: 13px; color: var(--text3); min-height: 18px; }
+  .it-next { color: var(--text2); }
+  .it-hint { font-size: 13px; color: var(--text2); min-height: 18px; }
   .it-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-width: 640px; margin: 0 auto;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
   .it-bar .elapsed { flex: 1; font-size: 22px; }
-  .it-pause { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--ink); background: transparent;
+  .it-pause { width: 52px; height: 52px; border-radius: 50%; border: none; background: var(--surface2);
     color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; }
-  .it-pause svg { width: 20px; height: 20px; }
+  .it-pause svg { width: 22px; height: 22px; }
   .it-done .btn.primary { margin-top: 24px; }
-  /* WORK phase: the whole screen inverts to ink. Light users get the dark palette, dark users the light one,
+  /* WORK phase: the whole screen inverts. Light users get the dark palette, dark users the light one,
      so bars, sheets and toasts all follow without per-class overrides. */
   html[data-it-phase="work"] {
-    --bg: #121212; --surface: #1a1a19; --surface2: #242423; --text: #f2f2ef; --text2: #9a9a96; --text3: #6f6f6c;
-    --ink: #f2f2ef; --ink-text: #121212; --accent: #e2582f; --border: #2c2c2a; --border2: #3a3a37;
+    --bg: #000000; --surface: #1c1c1e; --surface2: #2c2c2e; --text: #ffffff; --text2: #98989f; --text3: #5a5a5f;
+    --ink: #ffffff; --ink-text: #000000; --accent: #ec6a3f; --border: #38383a; --border2: #48484a;
   }
   @media (prefers-color-scheme: dark) {
     html[data-it-phase="work"]:not([data-theme="light"]) {
-      --bg: #f4f4f2; --surface: #ffffff; --surface2: #eeeeeb; --text: #121212; --text2: #6f6f6c; --text3: #9a9a96;
-      --ink: #121212; --ink-text: #ffffff; --accent: #c8431b; --border: #dcdcd8; --border2: #c9c9c4;
+      --bg: #f2f2f7; --surface: #ffffff; --surface2: #e9e9ee; --text: #000000; --text2: #6c6c70; --text3: #aeaeb2;
+      --ink: #000000; --ink-text: #ffffff; --accent: #c8431b; --border: #e5e5ea; --border2: #d1d1d6;
     }
   }
 
   /* ---- bottom sheet ---- */
   #sheetwrap { position: fixed; inset: 0; z-index: 50; display: none; }
   #sheetwrap.open { display: block; }
-  #sheetwrap .backdrop { position: absolute; inset: 0; background: rgba(18,18,18,.32); }
+  #sheetwrap .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.32); }
   #sheet {
     position: absolute; left: 0; right: 0; bottom: 0;
-    background: var(--bg); border-radius: 12px 12px 0 0;
-    padding: 18px 20px calc(22px + env(safe-area-inset-bottom));
-    max-height: 80dvh; overflow-y: auto; max-width: 640px; margin: 0 auto;
-    box-shadow: 0 -12px 40px rgba(0,0,0,.14);
+    background: var(--surface); border-radius: 28px 28px 0 0;
+    padding: 10px 16px calc(22px + env(safe-area-inset-bottom));
+    max-height: 86dvh; overflow-y: auto; max-width: 640px; margin: 0 auto;
+    box-shadow: 0 -8px 30px rgba(0,0,0,.12);
   }
+  #sheet::before { content: ''; display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--border2); margin: 0 auto 14px; }
   #sheet h3 { margin-bottom: 14px; }
   #sheet p { font-size: 15px; }
+  #sheet .list-item, #sheet .btn:not(.primary):not(.ghost) { background: var(--bg); }
 
   /* ---- toast ---- */
   #toast {
     position: fixed; left: 50%; transform: translateX(-50%);
-    bottom: calc(112px + env(safe-area-inset-bottom)); z-index: 70;
-    background: var(--ink); color: var(--ink-text); padding: 10px 18px; border-radius: 4px;
-    font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none;
+    bottom: calc(132px + env(safe-area-inset-bottom)); z-index: 70;
+    background: var(--float); color: var(--float-text); padding: 11px 18px; border-radius: 99px;
+    font-size: 15px; font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none;
     max-width: 90vw; text-align: center;
   }
   #toast.show { opacity: 1; }
 
   /* ---- charts, stats, misc ---- */
-  .chartbox { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .chartbox { background: var(--surface); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 12px; }
   .chartbox svg { width: 100%; height: auto; display: block; }
-  .chart-title {
-    font-family: var(--font-display); font-size: 11px; font-weight: 500; letter-spacing: .14em;
-    text-transform: uppercase; color: var(--text2); margin-bottom: 8px;
-  }
-  .banner {
-    background: var(--surface); border: 1px solid var(--border2);
-    border-radius: var(--radius); padding: 12px 16px; margin-bottom: 12px; font-size: 14px;
-  }
+  .chart-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--text2); margin-bottom: 8px; }
+  .banner { background: var(--surface); border-radius: 16px; padding: 12px 16px; margin-bottom: 12px; font-size: 15px; }
   .pill {
-    display: inline-flex; align-items: center; justify-content: center; height: 20px; padding: 0 6px;
-    border: 1px solid var(--border2); border-radius: 2px; color: var(--text2);
-    font-family: var(--font-display); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 8px;
+    background: var(--bg); border-radius: 99px; color: var(--text2); font-size: 13px; font-weight: 600;
   }
-  .statgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 8px; text-align: center; }
-  .stat .v { font-family: var(--font-display); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .stat .l { font-family: var(--font-display); font-size: 9.5px; color: var(--text2); font-weight: 500; text-transform: uppercase; letter-spacing: .12em; margin-top: 2px; }
+  .statgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .stat { background: var(--surface); border-radius: 16px; padding: 14px 8px; text-align: center; }
+  .stat .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: 12px; color: var(--text2); margin-top: 2px; }
   .stepper { display: flex; align-items: center; gap: 4px; }
   .stepper button {
-    width: 32px; height: 32px; border-radius: 4px; border: 1px solid var(--border2); background: var(--surface);
-    color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; font-family: var(--font-display);
+    width: 32px; height: 32px; border-radius: 50%; border: none; background: var(--bg);
+    color: var(--text); font-size: 18px; font-weight: 500; cursor: pointer; font-family: inherit;
   }
-  .stepper .val { min-width: 26px; text-align: center; font-family: var(--font-display); font-weight: 700; }
-  textarea.import-box { min-height: 140px; font-size: 13px; font-family: ui-monospace, monospace; }
+  .stepper .val { min-width: 24px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+  textarea.import-box { min-height: 140px; font-size: 13px; font-family: ui-monospace, monospace; background: var(--bg); }
 </style>
 
 <div id="app">
@@ -551,7 +566,7 @@ function saveKey(key, val) {
 }
 
 const SCHEMA_VERSION = 2;
-const APP_VERSION = '5.4'; // bump on every deploy — shown in Settings so a stale phone cache is obvious
+const APP_VERSION = '6.0'; // bump on every deploy — shown in Settings so a stale phone cache is obvious
 
 /* ===================== 3. STATE + STORE ===================== */
 
@@ -1451,7 +1466,7 @@ function backBtn() {
 }
 function todayLabel() {
   const d = new Date();
-  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' · ' + fmtDateKey(dateKeyOf(d.getTime()));
+  return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ', ' + fmtDateKey(dateKeyOf(d.getTime()));
 }
 
 /* ---- HOME ---- */
@@ -1464,43 +1479,47 @@ function needsBackupNudge() {
 }
 
 function viewHome() {
-  let h = '<div class="home-top"><span class="lbl ink brand">Iron Log</span><span class="lbl">' + todayLabel() + '</span></div>';
+  let h = '<div class="home-top"><span class="date">' + todayLabel() + '</span><span class="brand">Iron Log</span></div>';
   if (storage.__memory) {
     h += '<div class="banner">This browser is blocking storage — data will NOT be saved on this device.</div>';
   }
   if (DB.active) {
+    const s = DB.active;
+    const all = s.entries.reduce((a, en) => a + en.sets.length, 0);
+    const done = s.entries.reduce((a, en) => a + en.sets.filter(x => x.done).length, 0);
     h += '<div class="inprog" data-action="resume-active">' +
-      '<div class="stack" style="gap:6px"><span class="lbl">In progress · <span id="elapsed">' + fmtDur((Date.now() - DB.active.startedAt) / 1000) + '</span></span>' +
-      '<span class="h2t">' + esc(sessionTitle(DB.active)) + '</span></div>' +
-      '<span class="lbl ink">Resume</span>' + CHEV_ICON + '</div>';
+      '<div class="top"><span class="opac">In progress</span><span class="time" id="elapsed">' + fmtDur((Date.now() - s.startedAt) / 1000) + '</span></div>' +
+      '<span class="h2t">' + esc(sessionTitle(s)) + '</span>' +
+      '<div class="bar"><i style="width:' + (all ? Math.round(done / all * 100) : 0) + '%"></i></div>' +
+      '<div class="top"><span class="opac">' + done + ' of ' + all + ' sets</span><span class="go">Resume</span></div></div>';
   }
   if (IT) {
     const st = itPhaseAt(IT, Date.now());
     h += '<div class="inprog" data-action="resume-interval">' +
-      '<div class="stack" style="gap:6px"><span class="lbl">Interval · <span id="it-banner">' + itBannerText(IT, st) + '</span></span>' +
-      '<span class="h2t">' + esc(IT.templateName || 'Interval') + '</span></div>' +
-      '<span class="lbl ink">' + (IT.finishedAt || st.done ? 'Done' : 'Resume') + '</span>' + CHEV_ICON + '</div>';
+      '<div class="top"><span class="opac">Interval</span><span class="time" id="it-banner">' + itBannerText(IT, st) + '</span></div>' +
+      '<div class="top"><span class="h2t">' + esc(IT.templateName || 'Interval') + '</span>' +
+      '<span class="go">' + (IT.finishedAt || st.done ? 'Done' : 'Resume') + '</span></div></div>';
   }
   if (needsBackupNudge()) {
     h += '<div class="banner">It\'s been a while — <b>back up your data</b> in Settings so a cleared browser can\'t erase your history.</div>';
   }
   h += '<h2>Routines</h2>';
-  if (DB.active && DB.routines.length > 1) h += '<p class="muted small" style="margin:-4px 0 10px">Tap another routine to look up its last weights — your workout keeps running.</p>';
+  if (DB.active && DB.routines.length > 1) h += '<p class="muted small" style="margin:-2px 6px 10px">Tap another routine to look up its last weights — your workout keeps running.</p>';
   if (!DB.routines.length) {
     h += '<div class="empty-state">No routines yet — add one below.</div>';
   }
   for (const r of DB.routines) {
     const lastDone = [...DB.sessions].reverse().find(s => s.routineId === r.id);
-    const nT = (r.templates || []).length;
-    const lastMs = Math.max(lastDone ? lastDone.startedAt : 0, ...(r.templates || []).map(tplLastMs));
-    const meta = (lastMs ? fmtDateKey(dateKeyOf(lastMs)) : 'Not done yet') + ' · ' +
-      (nT > 1 ? nT + ' templates' : r.templates[0] ? tplMeta(r.templates[0]) : '0 exercises');
-    h += '<div class="card tappable row" style="padding:18px 16px" data-action="start-routine" data-id="' + r.id + '">' +
-      '<div class="stack" style="gap:10px"><span class="chip lg">' + esc(r.name || '(unnamed)') + '</span>' +
-      '<span class="lbl">' + esc(meta) + '</span></div>' +
-      '<span class="chev">' + CHEV_ICON + '</span></div>';
+    const ts = r.templates || [];
+    const lastMs = Math.max(lastDone ? lastDone.startedAt : 0, ...ts.map(tplLastMs));
+    const when = lastMs ? fmtDateKey(dateKeyOf(lastMs)) : 'Not done yet';
+    const meta = ts.length === 1 ? tplMeta(ts[0]) + ' · ' + when : ts.length ? when : '0 exercises';
+    h += '<div class="card tappable rcard" data-action="start-routine" data-id="' + r.id + '">' +
+      '<div class="top"><span class="name">' + esc(r.name || '(unnamed)') + '</span><span class="lbl">' + esc(meta) + '</span></div>' +
+      (ts.length > 1 ? '<div class="chips">' + ts.map(t => '<span class="chip">' + esc(t.name || '(unnamed)') + '</span>').join('') + '</div>' : '') +
+      '</div>';
   }
-  h += '<button class="btn secondary full" style="margin-top:6px" data-action="new-routine">' + PLUS_ICON + 'Add routine</button>';
+  h += '<button class="btn full" style="margin-top:4px" data-action="new-routine">' + PLUS_ICON + 'New routine</button>';
   return h;
 }
 
@@ -1519,23 +1538,27 @@ function sessionCard(s) {
 function viewWorkout() {
   const s = DB.active;
   if (!s) return '<div class="empty-state">No active workout.</div>';
-  let h = '<div class="wk-header">' + backBtn() +
-    '<div class="stack" style="gap:6px"><span class="chip">' + esc(s.routineName || 'Workout') + '</span>' +
-    (s.templateName && s.templateName !== 'Main' ? '<span class="lbl ink">' + esc(s.templateName) + '</span>' : '') + '</div>' +
-    '<div class="right"><span class="elapsed" id="elapsed">' + fmtDur((Date.now() - s.startedAt) / 1000) + '</span>' +
-    '<button class="btn primary sm" data-action="finish-workout">Finish</button></div></div>';
+  const named = s.templateName && s.templateName !== 'Main';
+  let h = '<div class="nav sticky">' + backBtn() +
+    '<span class="mid elapsed" id="elapsed">' + fmtDur((Date.now() - s.startedAt) / 1000) + '</span>' +
+    '<div class="right"><button class="btn primary sm" data-action="finish-workout">Finish</button></div></div>';
+  if (named) h += '<div class="eyebrow">' + esc(s.routineName || 'Workout') + '</div>';
+  h += '<h1 class="ltitle">' + esc(named ? s.templateName : (s.routineName || 'Workout')) + '</h1>';
 
   if (!s.entries.length) {
     h += '<div class="empty-state">Add your first exercise below.</div>';
   }
+  const ens = s.entries;
   h += '<div class="ex-list" data-reorder="live">';
-  s.entries.forEach((en, i) => {
-    h += '<div class="ex-item" data-idx="' + i + '">' + workoutEntryRow(en) +
-      ssSlot(i < s.entries.length - 1, !!en.ss, 'toggle-ss-live', i) + '</div>';
+  ens.forEach((en, i) => {
+    const prevLinked = i > 0 && !!ens[i - 1].ss;
+    const chain = prevLinked || (!!en.ss && i < ens.length - 1);
+    h += '<div class="ex-item' + (chain ? ' chain' : '') + '" data-idx="' + i + '">' + workoutEntryRow(en, chain && !prevLinked) +
+      ssSlot(i < ens.length - 1, !!en.ss, 'toggle-ss-live', i) + '</div>';
   });
   h += '</div><button class="btn full" data-action="add-exercise">' + PLUS_ICON + 'Add exercise</button>';
-  h += '<button class="btn secondary full" style="margin-top:8px" data-action="peek-pick">Look up another routine</button>';
-  h += '<label class="field" style="margin-top:22px">Workout note' +
+  h += '<button class="btn full" style="margin-top:8px" data-action="peek-pick">Look up another routine</button>';
+  h += '<label class="field" style="margin-top:24px">Workout note' +
     '<textarea data-input="workout-note" rows="2" placeholder="Optional…">' + esc(s.notes) + '</textarea></label>';
   h += '<div style="display:flex;justify-content:center;margin-top:4px"><button class="btn ghost quiet" data-action="discard-workout">Discard workout</button></div>';
   return h;
@@ -1551,17 +1574,21 @@ function ssSlot(show, active, action, idx) {
 }
 const GRIP_ICON = '<svg viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg>';
 
-// One tappable row per exercise on the workout list screen — set count only (Dropset-style);
-// weights and the last-session summary live on the exercise screen.
-function workoutEntryRow(en) {
-  const done = en.sets.filter(x => x.done);
-  const complete = en.sets.length > 0 && done.length === en.sets.length;
-  const n = en.sets.length;
-  const status = (done.length ? done.length + '/' : '') + n + ' set' + (n === 1 ? '' : 's');
-  return '<div class="card tappable row" style="padding:14px 16px" data-action="open-workout-exercise" data-entry="' + en.id + '">' +
-    '<div class="checkdot' + (complete ? ' complete' : '') + '">' + (complete ? CHECK_ICON : '') + '</div>' +
-    '<div class="grow"><b>' + esc(en.exerciseName) + '</b>' +
-    '<div class="lbl" style="margin-top:5px">' + esc(status) + '</div></div>' +
+// Progress ring (v6.0): fills clockwise in tint as sets are checked off; solid with a check when all done.
+function ringHTML(done, total) {
+  const complete = total > 0 && done >= total;
+  return '<span class="ring' + (complete ? ' complete' : done ? ' part' : '') + '" style="--p:' +
+    (total ? Math.round(done / total * 100) : 0) + '" aria-hidden="true">' + (complete ? CHECK_ICON : '') + '</span>';
+}
+// One tappable card per exercise on the workout list — progress ring + set count only (no weights);
+// weights and the last-session summary live on the exercise screen. ssTag marks the first card of a superset.
+function workoutEntryRow(en, ssTag) {
+  const n = en.sets.length, d = en.sets.filter(x => x.done).length;
+  const status = d ? d + ' of ' + n + ' sets' : n + ' set' + (n === 1 ? '' : 's');
+  return '<div class="card tappable row" data-action="open-workout-exercise" data-entry="' + en.id + '">' +
+    ringHTML(d, n) +
+    '<div class="grow">' + (ssTag ? '<span class="ss-tag">Superset</span>' : '') + '<b>' + esc(en.exerciseName) + '</b>' +
+    '<div class="lbl" style="margin-top:2px">' + esc(status) + (en.note ? ' · ✎' : '') + '</div></div>' +
     '<span class="chev">' + CHEV_ICON + '</span></div>';
 }
 
@@ -1583,19 +1610,18 @@ function viewWorkoutExercise() {
   const en = s && s.entries.find(x => x.id === UI.params.entryId);
   if (!en) return '<div class="empty-state">Exercise not found.</div>';
   const last = lastParts(en.exerciseId);
-  let h = '<div class="xs-top">' + backBtn() + '<div class="right">' +
-    '<span class="elapsed" id="elapsed">' + fmtDur((Date.now() - s.startedAt) / 1000) + '</span>' +
-    '<button class="btn sm" data-action="back">Done</button></div></div>';
-  if (inSupersetChain(en)) h += '<div class="xs-ss">' + LINK_ON_ICON + '<span class="lbl ink">Superset</span></div>';
+  let h = '<div class="nav">' + backBtn() +
+    '<span class="mid elapsed" id="elapsed">' + fmtDur((Date.now() - s.startedAt) / 1000) + '</span>' +
+    '<div class="right"><button class="btn ghost sm" data-action="back">Done</button></div></div>';
+  if (inSupersetChain(en)) h += '<div class="xs-ss">' + LINK_ON_ICON + 'Superset</div>';
   h += '<h1 class="xs-title">' + esc(en.exerciseName) + '</h1>';
   h += setsGrid(en);
-  h += '<div class="xs-addrow"><button class="btn ghost" style="margin-left:-8px" data-action="add-set" data-entry="' + en.id + '">' + PLUS_ICON + 'Add set</button></div>';
-  if (last) h += '<div class="card xs-last"><span class="lbl">Last session · ' + esc(last.date) + '</span>' +
-    '<span class="lbl ink" style="font-weight:500">' + esc(last.sets) + '</span></div>';
+  h += '<div class="xs-addrow"><button class="btn ghost" data-action="add-set" data-entry="' + en.id + '">' + PLUS_ICON + 'Add set</button></div>';
+  if (last) h += '<div class="xs-last"><span>Last session · ' + esc(last.date) + '</span><b>' + esc(last.sets) + '</b></div>';
   h += '<div class="xs-divider"></div>';
   h += '<div class="xs-notebox"><textarea class="xs-note" data-input="entry-note" data-autosize data-entry="' + en.id + '" rows="1" ' +
     'placeholder="Add a note — form cues, targets… it carries over to every session">' + esc(en.note) + '</textarea>' +
-    '<div class="lbl meta" id="note-meta">' + noteMeta(en) + '</div></div>';
+    '<div class="meta" id="note-meta">' + noteMeta(en) + '</div></div>';
   h += '<button class="btn danger full" style="margin-top:20px" data-action="del-entry" data-entry="' + en.id + '">Remove from this workout</button>';
   return h;
 }
@@ -1632,21 +1658,30 @@ function seEditing(kind, key, field) {
   return se && se.kind === kind && se.key === key && se.field === field ? ' editing' : '';
 }
 
-// Exercise-screen set rows: [check / warm-up glyph] [weight] [reps] … [···]. Weight and reps are both
-// buttons opening the set editor sheet (one in-app keypad); the ··· menu holds warm-up and delete.
+// Exercise-screen set table (v6.0): [set # / warm-up glyph → ··· menu] [weight] [reps] [progress ring = done].
+// Weight and reps are plain numbers in the table; both open the set editor sheet. Warm-ups aren't numbered.
+function workingSetNo(sets, set) {
+  let n = 0;
+  for (const x of sets) { if (!x.warmup) n++; if (x === set) break; }
+  return n;
+}
+function xsCell(field, v, ids, editing) {
+  return '<button class="xs-cell' + (v ? '' : ' empty') + editing + '" data-action="set-edit" data-field="' + field + '" data-kind="set" ' + ids +
+    ' aria-label="' + (field === 'weight' ? 'Weight' : 'Reps') + '">' + (v ? '<span class="v">' + esc(v) + '</span>' : '<span class="unit">—</span>') + '</button>';
+}
 function setsGrid(en) {
   const u = DB.settings.unit;
-  let h = '<div class="xs-sets">';
+  let h = '<div class="xs-table"><div class="xs-tr hd"><span style="text-align:center">Set</span><span>' + u + '</span><span>Reps</span><span></span></div>';
   en.sets.forEach(set => {
     const ids = 'data-entry="' + en.id + '" data-set="' + set.id + '"';
-    const w = displayWeight(set);
-    h += '<div class="xs-row' + (set.done ? ' done' : '') + (set.warmup ? ' warmup' : '') + '">' +
+    const editing = se && se.kind === 'set' && se.key === set.id;
+    h += '<div class="xs-tr' + (set.done ? ' done' : '') + (set.warmup ? ' warmup' : '') + (editing ? ' editing' : '') + '">' +
+      '<button class="xs-setno" data-action="set-menu" ' + ids + ' aria-label="Set options">' +
+      (set.warmup ? SUNRISE_ICON : workingSetNo(en.sets, set)) + '</button>' +
+      xsCell('weight', displayWeight(set), ids, seEditing('set', set.id, 'weight')) +
+      xsCell('reps', set.reps == null ? '' : String(set.reps), ids, seEditing('set', set.id, 'reps')) +
       '<button class="xs-check" data-action="toggle-done" ' + ids + ' aria-label="' + (set.done ? 'Set done' : 'Mark set done') + '">' +
-      (set.done ? CHECK_ICON : (set.warmup ? SUNRISE_ICON : '')) + '</button>' +
-      weightBtn(w, u, 'data-kind="set" ' + ids, 'xs-pill' + seEditing('set', set.id, 'weight')) +
-      repBtn(set.reps, 'data-kind="set" ' + ids, 'xs-pill' + seEditing('set', set.id, 'reps')) +
-      '<button class="xs-more" data-action="set-menu" ' + ids + ' aria-label="Set options">' + MORE_ICON + '</button>' +
-      '</div>';
+      ringHTML(set.done ? 1 : 0, 1) + '</button></div>';
   });
   return h + '</div>';
 }
@@ -1663,7 +1698,7 @@ function viewRoutinePeek() {
   const tpls = (r.templates || []).filter(t => !isInterval(t) && (t.items || []).length);
   let h = '<div class="xs-top">' + backBtn() + '<div class="right">' +
     (DB.active ? '<span class="elapsed" id="elapsed">' + fmtDur((Date.now() - DB.active.startedAt) / 1000) + '</span>' : '') + '</div></div>';
-  h += '<span class="lbl" style="display:block;margin-top:14px">Look up · last weights</span>';
+  h += '<span class="lbl" style="display:block;margin:14px 6px 0">Look up · last weights</span>';
   h += '<h1 class="xs-title">' + esc(r.name || 'Routine') + '</h1>';
   if (!tpls.length) h += '<div class="empty-state">No exercises in this routine.</div>';
   tpls.forEach(t => {
@@ -1964,9 +1999,9 @@ function viewInterval() {
     (running && IT.templateId === t.id
       ? '<button class="btn sm" data-action="resume-interval">Resume</button>'
       : '<button class="btn primary sm" data-action="it-start">Start</button>') + '</div></div>';
-  h += '<span class="lbl" style="display:block;margin-top:14px">' + esc(r.name || 'Routine') + '</span>';
+  h += '<span class="lbl" style="display:block;margin:14px 6px 0">' + esc(r.name || 'Routine') + '</span>';
   h += '<h1 class="xs-title" id="it-title">' + esc(t.name || 'Interval') + '</h1>';
-  h += '<div class="lbl" id="it-sub" style="margin-top:8px">' + itSubtitle(iv) + '</div>';
+  h += '<div class="lbl" id="it-sub" style="margin:-8px 6px 0">' + itSubtitle(iv) + '</div>';
   h += '<div class="it-pills">' + itPill('work', 'Work', fmtDur(iv.workSec)) + itPill('rest', 'Rest', fmtDur(iv.restSec)) + itPill('rounds', 'Rounds', iv.rounds) + '</div>';
   if (iv.lastRunAt) h += '<div class="lbl" style="margin-top:16px">Last ' + fmtDateKey(dateKeyOf(iv.lastRunAt)) + '</div>';
   h += '<p class="muted small" style="margin-top:14px">10 s get-ready, then beeps at 3-2-1 and on every change. Keep the screen open — ' +
@@ -2395,33 +2430,40 @@ function seText(field, tg) {
   return tg.rec.reps == null ? '' : String(tg.rec.reps);
 }
 function openSetEditor(kind, key, entryId, field) {
-  se = { kind, key, entryId, field, buf: null, fresh: true };
+  se = { kind, key, entryId, field, buf: null, fresh: true, padFor: null };
   const tg = seTarget();
   if (!tg) { se = null; return; }
   const u = DB.settings.unit;
   openSheet(
-    '<div class="re-head"><span class="lbl ink" id="se-title"></span><span class="lbl">' + esc(tg.name) + '</span></div>' +
+    '<div class="se-head"><span class="lbl ink" id="se-title"></span><button class="btn ghost" data-action="sheet-close">Done</button></div>' +
     '<div class="se-boxes">' +
     '<button class="se-box" data-action="se-field" data-field="weight" id="se-weight"><span class="se-v"></span><span class="unit">' + u + '</span></button>' +
     '<button class="se-box" data-action="se-field" data-field="reps" id="se-reps"><span class="se-v"></span><span class="unit">reps</span></button></div>' +
-    '<div class="se-steps"><button class="re-step" data-action="se-step" data-d="-1" id="se-dec">−</button>' +
-    '<span class="lbl" id="se-steplbl"></span>' +
-    '<button class="re-step" data-action="se-step" data-d="1" id="se-inc">+</button></div>' +
-    '<div class="re-pad">' +
-    [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => '<button data-action="se-key" data-key="' + d + '">' + d + '</button>').join('') +
-    '<button data-action="se-key" data-key="." id="se-dot">.</button>' +
-    '<button data-action="se-key" data-key="0">0</button>' +
-    '<button data-action="se-key" data-key="del" aria-label="Delete">⌫</button></div>' +
-    '<div class="row" style="gap:8px"><button class="btn secondary" style="flex:1;height:50px" data-action="se-next" id="se-next">Next</button>' +
-    '<button class="btn primary" style="flex:1;height:50px" data-action="sheet-close">Done</button></div>',
+    '<div class="se-pad" id="se-pad"></div>',
     () => { se = null; render(); });
   seDraw(); render();
+}
+const BKSP_ICON = icon('<path d="M9 6h11v12H9l-6-6z"/><path d="M12 10l4 4M16 10l-4 4"/>', 1.8);
+// Keypad layout follows the active field: weight gets a ± column (5 lbs / 2.5 kg) and a decimal point;
+// reps is a plain 3-column pad (Justin: the ± keys only make sense for weight).
+function sePadHTML(field) {
+  const k = d => '<button data-action="se-key" data-key="' + d + '">' + d + '</button>';
+  const del = '<button class="fn" data-action="se-key" data-key="del" aria-label="Delete">' + BKSP_ICON + '</button>';
+  const next = cls => '<button class="go' + cls + '" data-action="se-next" id="se-next"></button>';
+  if (field === 'weight') {
+    const st = fmtNum(seWeightStep());
+    return k(1) + k(2) + k(3) + '<button class="fn" data-action="se-step" data-d="1">+' + st + '</button>' +
+      k(4) + k(5) + k(6) + '<button class="fn" data-action="se-step" data-d="-1">−' + st + '</button>' +
+      k(7) + k(8) + k(9) + del + k('.') + k(0) + next(' span2');
+  }
+  return k(1) + k(2) + k(3) + k(4) + k(5) + k(6) + k(7) + k(8) + k(9) + del + k(0) + next('');
 }
 function seDraw() {
   const tg = seTarget();
   if (!tg) return;
   const i = tg.list.indexOf(tg.rec);
-  document.getElementById('se-title').textContent = (tg.rec.warmup ? 'Warm-up ' : 'Set ') + pad2(i + 1);
+  document.getElementById('se-title').textContent =
+    (tg.rec.warmup ? 'Warm-up' : 'Set ' + workingSetNo(tg.list, tg.rec)) + ' · ' + tg.name;
   ['weight', 'reps'].forEach(f => {
     const box = document.getElementById('se-' + f);
     const t = seText(f, tg);
@@ -2429,10 +2471,14 @@ function seDraw() {
     box.classList.toggle('active', se.field === f);
     box.classList.toggle('empty', !t);
   });
-  document.getElementById('se-dot').disabled = se.field !== 'weight';
-  document.getElementById('se-steplbl').textContent = se.field === 'weight' ? seWeightStep() + ' ' + DB.settings.unit : '1 rep';
+  const pad = document.getElementById('se-pad');
+  if (se.padFor !== se.field) {
+    pad.className = 'se-pad ' + (se.field === 'weight' ? 'w' : 'r');
+    pad.innerHTML = sePadHTML(se.field);
+    se.padFor = se.field;
+  }
   const last = i === tg.list.length - 1;
-  document.getElementById('se-next').textContent = se.field === 'weight' ? 'Next · reps' : last ? 'Close' : 'Next set';
+  document.getElementById('se-next').textContent = se.field === 'weight' ? 'Next · reps' : last ? 'Done' : 'Next set';
 }
 // Write a value (number|null) into the active field, then redraw sheet + screen.
 function seWrite(v) {
