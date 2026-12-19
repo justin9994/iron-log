@@ -422,6 +422,11 @@
     }
   }
 
+  :root[data-theme="dark"][data-it-phase="work"] {
+    --bg: #f2f2f7; --surface: #ffffff; --surface2: #e9e9ee; --text: #000000; --text2: #6c6c70; --text3: #aeaeb2;
+    --ink: #000000; --ink-text: #ffffff; --accent: #c8431b; --border: #e5e5ea; --border2: #d1d1d6;
+  }
+
   /* ---- bottom sheet ---- */
   #sheetwrap { position: fixed; inset: 0; z-index: 50; display: none; }
   #sheetwrap.open { display: block; }
@@ -566,7 +571,7 @@ function saveKey(key, val) {
 }
 
 const SCHEMA_VERSION = 2;
-const APP_VERSION = '6.0'; // bump on every deploy — shown in Settings so a stale phone cache is obvious
+const APP_VERSION = '6.1'; // bump on every deploy — shown in Settings so a stale phone cache is obvious
 
 /* ===================== 3. STATE + STORE ===================== */
 
@@ -2099,7 +2104,12 @@ function viewExerciseEdit() {
 
 function viewSettings() {
   const s = DB.settings;
+  const th = s.theme || 'system';
   let h = '<h1>Settings</h1>' +
+    '<h2>Appearance</h2><div class="seg">' +
+    [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) =>
+      '<button class="' + (th === v ? 'active' : '') + '" data-action="set-theme" data-id="' + v + '">' + l + '</button>').join('') + '</div>' +
+    (th === 'system' ? '<p class="muted small" style="margin:8px 6px 0">Follows your phone\'s light/dark setting.</p>' : '') +
     '<h2>Units</h2><div class="seg" style="max-width:220px">' +
     '<button class="' + (s.unit === 'lbs' ? 'active' : '') + '" data-action="set-unit" data-id="lbs">lbs</button>' +
     '<button class="' + (s.unit === 'kg' ? 'active' : '') + '" data-action="set-unit" data-id="kg">kg</button></div>' +
@@ -3033,6 +3043,7 @@ const actions = {
   },
 
   /* settings */
+  'set-theme': el => { DB.settings.theme = el.dataset.id; saveSettings(); applyTheme(); render(); },
   'set-unit': el => { DB.settings.unit = el.dataset.id; saveSettings(); render(); },
   'set-timer-mode': el => {
     DB.settings.timerMode = el.dataset.id;
@@ -3078,7 +3089,7 @@ const actions = {
   'reset-all': () => {
     uiConfirm('Reset ALL data on this device? Exercises, routines and every workout will be erased.', () => {
       uiConfirm('Last chance — this cannot be undone. Really erase everything?', () => {
-        seed(); invalidateLastMap(); UI.importOpen = false; render(); toast('Reset complete');
+        seed(); invalidateLastMap(); applyTheme(); UI.importOpen = false; render(); toast('Reset complete');
       }, 'Erase everything');
     }, 'Continue');
   }
@@ -3270,7 +3281,7 @@ function runImport() {
       DB.meta = DB.meta || { createdAt: Date.now() };
       DB.meta.schemaVersion = SCHEMA_VERSION;
       saveMeta(); saveSettings(); saveExercises(); saveRoutines(); saveSessions();
-      invalidateLastMap();
+      invalidateLastMap(); applyTheme();
       UI.importOpen = false;
       render();
       toast('Backup imported ✓');
@@ -3278,6 +3289,27 @@ function runImport() {
 }
 
 /* ===================== 13. INIT ===================== */
+
+// Appearance (v6.1): settings.theme 'system' | 'light' | 'dark', per device. Forcing sets data-theme on <html>,
+// which the CSS token blocks already honour. Inside the claude.ai artifact viewer the host also writes
+// data-theme; with 'system' we leave whatever it set, and when forced we put ours back if it overwrites it.
+let viewerTheme = document.documentElement.getAttribute('data-theme');
+function forcedTheme() { const t = DB.settings && DB.settings.theme; return t === 'light' || t === 'dark' ? t : null; }
+function applyTheme() {
+  const want = forcedTheme() || viewerTheme;
+  const root = document.documentElement;
+  if (root.getAttribute('data-theme') === want) return;
+  if (want) root.setAttribute('data-theme', want); else root.removeAttribute('data-theme');
+}
+// Mutation callbacks run later, so tell our own writes apart by value: a change to anything but the
+// forced value came from the host — remember it for 'system', and put the forced value back.
+new MutationObserver(() => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const f = forcedTheme();
+  if (f ? cur === f : cur === viewerTheme) return;
+  viewerTheme = cur;
+  if (f) applyTheme();
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 const CAP = { downloads: null };
 
@@ -3293,6 +3325,7 @@ const CAP = { downloads: null };
       if (dl && UI.view === 'settings') render();
     }).catch(() => {});
   }
+  applyTheme();
   const navY = restoreNav(); // back to the screen you were on before the app was reloaded
   render();
   if (navY) requestAnimationFrame(() => window.scrollTo(0, navY));
