@@ -237,7 +237,7 @@
     background: var(--bg); color: var(--text2); font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
   }
   .set-num.warmup { background: var(--accent-soft); color: var(--accent); }
-  .set-row button.num { cursor: pointer; display: flex; align-items: baseline; justify-content: center; gap: 4px; }
+  .set-row button.num { cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; line-height: 1; }
   .repbtn .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .repbtn .unit { font-size: 13px; font-weight: 500; color: var(--text2); }
   .repbtn.empty .unit { color: var(--text3); }
@@ -319,7 +319,7 @@
   .xs-tr.warmup .xs-setno { color: var(--accent); }
   .xs-cell {
     height: 44px; border: none; background: none; text-align: left; padding: 0 10px; border-radius: 10px; cursor: pointer;
-    font-family: inherit; color: var(--text); display: flex; align-items: baseline; gap: 4px; min-width: 0;
+    font-family: inherit; color: var(--text); display: flex; align-items: center; gap: 4px; min-width: 0; line-height: 1;
   }
   .xs-cell .v { font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; }
   .xs-cell .unit { font-size: 13px; color: var(--text3); }
@@ -571,7 +571,7 @@ function saveKey(key, val) {
 }
 
 const SCHEMA_VERSION = 2;
-const APP_VERSION = '6.1'; // bump on every deploy — shown in Settings so a stale phone cache is obvious
+const APP_VERSION = '6.2'; // bump on every deploy — shown in Settings so a stale phone cache is obvious
 
 /* ===================== 3. STATE + STORE ===================== */
 
